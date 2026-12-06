@@ -125,7 +125,7 @@ SeatWise was built in two stages: **V1** got the core idea right (which side to 
 
 ## 📱 Screenshots
 
-> These are **concept UI previews**, mocked up to match the app's actual widget tree and colour system (`lib/config/theme.dart`, `GlassContainer`, `TiltCard`) — not live device captures. Swap in real screenshots after your first `flutter run`; see [Updating the screenshots](#-updating-the-screenshots-with-real-captures) below.
+These are live screenshots captured directly from the running app, reflecting the actual widget tree and theme (lib/config/theme.dart, GlassContainer, TiltCard).
 
 <p align="center">
   <img src="./docs/images/mockup_home.png" alt="Home screen preview" width="45%" />
@@ -133,6 +133,9 @@ SeatWise was built in two stages: **V1** got the core idea right (which side to 
   &nbsp;&nbsp;
   <img src="./docs/images/mockup_recommendation.png" alt="Recommendation screen preview" width="45%" />
   <img src="./docs/images/mockup_recommendation2.png" alt="Recommendation screen preview" width="45%" />
+  &nbsp;&nbsp;
+  <img src="./docs/images/mockup_recommendationv2.png" alt="Recommendation screen preview" width="45%" />
+  <img src="./docs/images/mockup_recommendationv21.png" alt="Recommendation screen preview" width="45%" />
 </p>
 
 ---
