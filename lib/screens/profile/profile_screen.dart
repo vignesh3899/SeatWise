@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_controller.dart';
 import '../../providers/providers.dart';
 import '../../providers/theme_controller.dart';
+import '../toolkit/seat_preferences_screen.dart';
+import '../toolkit/trusted_contacts_screen.dart';
 
 /// Profile and settings: user identity, shade preference, theme (dark mode) and
 /// sign out.
@@ -67,6 +69,35 @@ class ProfileScreen extends ConsumerWidget {
                   );
                 }
               },
+            ),
+          ),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.event_seat_outlined),
+                  title: const Text('Seat preferences'),
+                  subtitle: const Text('Window, sunlight, scenery, sleep, motion'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SeatPreferencesScreen(),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.group_outlined),
+                  title: const Text('Trusted contacts'),
+                  subtitle: const Text('Who can receive your journey updates'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const TrustedContactsScreen(),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           Card(

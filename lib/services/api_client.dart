@@ -19,26 +19,41 @@ class ApiClient {
   Future<dynamic> getJson(
     Uri uri, {
     Map<String, String>? headers,
+    Duration? timeout,
+    int retries = 0,
   }) async {
-    return _send(() => _client.get(uri, headers: _headers(headers)));
+    return _send(
+      () => _client.get(uri, headers: _headers(headers)),
+      timeout: timeout,
+      retries: retries,
+    );
   }
 
   Future<dynamic> postJson(
     Uri uri, {
     Object? body,
     Map<String, String>? headers,
+    Duration? timeout,
+    int retries = 0,
   }) async {
     return _send(
       () => _client.post(
         uri,
-        headers: _headers(headers),
+        headers: _headers({'Content-Type': 'application/json', ...?headers}),
         body: body is String ? body : jsonEncode(body),
       ),
+      timeout: timeout,
+      retries: retries,
     );
   }
 
   /// POST for form-encoded bodies (Overpass expects `data=<query>`).
-  Future<dynamic> postForm(Uri uri, Map<String, String> fields) async {
+  Future<dynamic> postForm(
+    Uri uri,
+    Map<String, String> fields, {
+    Duration? timeout,
+    int retries = 0,
+  }) async {
     return _send(
       () => _client.post(
         uri,
@@ -48,6 +63,8 @@ class ApiClient {
         },
         body: fields,
       ),
+      timeout: timeout,
+      retries: retries,
     );
   }
 
@@ -57,26 +74,47 @@ class ApiClient {
         ...?extra,
       };
 
-  Future<dynamic> _send(Future<http.Response> Function() request) async {
-    late http.Response response;
-    try {
-      response = await request().timeout(_timeout);
-    } on Exception catch (e) {
-      throw ApiException('Request failed: $e');
-    }
+  /// Statuses that public APIs (Overpass in particular) use to say "busy".
+  static const _retryable = {429, 502, 503, 504};
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(
-        'HTTP ${response.statusCode}: ${_shorten(response.body)}',
-        statusCode: response.statusCode,
-      );
-    }
+  Future<dynamic> _send(
+    Future<http.Response> Function() request, {
+    Duration? timeout,
+    int retries = 0,
+  }) async {
+    var attempt = 0;
+    while (true) {
+      late http.Response response;
+      try {
+        response = await request().timeout(timeout ?? _timeout);
+      } on Exception catch (e) {
+        if (attempt < retries) {
+          attempt++;
+          await Future<void>.delayed(Duration(seconds: 2 * attempt));
+          continue;
+        }
+        throw ApiException('Request failed: $e');
+      }
 
-    if (response.body.isEmpty) return <String, dynamic>{};
-    try {
-      return jsonDecode(response.body);
-    } on FormatException catch (e) {
-      throw ParseException('Invalid JSON response: ${e.message}');
+      if (_retryable.contains(response.statusCode) && attempt < retries) {
+        attempt++;
+        await Future<void>.delayed(Duration(seconds: 2 * attempt));
+        continue;
+      }
+
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ApiException(
+          'HTTP ${response.statusCode}: ${_shorten(response.body)}',
+          statusCode: response.statusCode,
+        );
+      }
+
+      if (response.body.isEmpty) return <String, dynamic>{};
+      try {
+        return jsonDecode(response.body);
+      } on FormatException catch (e) {
+        throw ParseException('Invalid JSON response: ${e.message}');
+      }
     }
   }
 

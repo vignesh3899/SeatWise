@@ -77,7 +77,8 @@ class Journey extends Equatable {
         etaSeconds: (json['etaSeconds'] as num?)?.toDouble() ?? 0,
         recommendation: json['recommendation'] != null
             ? SeatRecommendation.fromJson(
-                json['recommendation'] as Map<String, dynamic>)
+                json['recommendation'] as Map<String, dynamic>,
+              )
             : null,
       );
 

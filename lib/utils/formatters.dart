@@ -24,6 +24,15 @@ class Formatters {
     return '${km.toStringAsFixed(km < 10 ? 1 : 0)} km';
   }
 
+  /// Relative age, e.g. "just now", "12 min ago", "3 h ago".
+  static String ago(DateTime time, {DateTime? now}) {
+    final d = (now ?? DateTime.now()).difference(time);
+    if (d.inSeconds < 45) return 'just now';
+    if (d.inMinutes < 60) return '${d.inMinutes} min ago';
+    if (d.inHours < 24) return '${d.inHours} h ago';
+    return '${d.inDays} d ago';
+  }
+
   static String temperature(double celsius) => '${celsius.round()}°C';
 
   /// Formats a 0..100 score with no decimals.

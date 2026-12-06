@@ -25,6 +25,59 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid;
     }
 
+    // ---- Phase 2: community reports ----------------------------------------
+    // Document ids start with the author's uid, so the author is known to the
+    // rules without storing the uid inside the (world-readable) document.
+    // createdAt must be the server time, which prevents back-dated reports.
+
+    function validCell(cell) {
+      return cell is string && cell.size() > 2 && cell.size() < 16;
+    }
+
+    // Road / safety reports along a route.
+    match /route_reports/{reportId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && reportId.matches(request.auth.uid + '_[0-9]+')
+        && request.resource.data.keys().hasOnly(
+             ['type', 'severity', 'note', 'lat', 'lng', 'cellId', 'createdAt', 'expireAt'])
+        && request.resource.data.keys().hasAll(
+             ['type', 'severity', 'lat', 'lng', 'cellId', 'createdAt'])
+        && request.resource.data.type in
+             ['accident', 'closure', 'hazard', 'flooding', 'poorRoad',
+              'poorLighting', 'breakdown', 'other']
+        && request.resource.data.severity in ['low', 'medium', 'high']
+        && (!('note' in request.resource.data)
+            || (request.resource.data.note is string
+                && request.resource.data.note.size() <= 140))
+        && request.resource.data.lat is number
+        && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+        && request.resource.data.lng is number
+        && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
+        && validCell(request.resource.data.cellId)
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && reportId.matches(request.auth.uid + '_[0-9]+');
+    }
+
+    // Bus-stop crowd reports. One document per user per stop (id =
+    // <uid>_<stopId>); a new report replaces the user's previous one.
+    match /stop_crowd_reports/{reportId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn()
+        && reportId == request.auth.uid + '_' + request.resource.data.stopId
+        && request.resource.data.keys().hasOnly(
+             ['stopId', 'level', 'cellId', 'createdAt', 'expireAt'])
+        && request.resource.data.keys().hasAll(
+             ['stopId', 'level', 'cellId', 'createdAt'])
+        && request.resource.data.level in ['low', 'medium', 'high']
+        && request.resource.data.stopId is string
+        && request.resource.data.stopId.size() < 40
+        && validCell(request.resource.data.cellId)
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isSignedIn() && reportId.matches(request.auth.uid + '_.*');
+    }
+
     // Feedback: a user may create and read their own; no edits after the fact.
     match /feedback/{feedbackId} {
       allow read: if isSignedIn()

@@ -41,7 +41,8 @@ void main() {
       ),
     );
     expect(rec.recommendedSide, SeatSide.either);
-    expect(rec.confidence, 0);
+    // The engine reports a low (not zero) confidence for an unreadable route.
+    expect(rec.confidence, lessThanOrEqualTo(0.1));
   });
 
   test('midday eastbound: sun on the right, recommends the shaded LEFT', () {

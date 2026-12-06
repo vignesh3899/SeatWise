@@ -7,7 +7,7 @@ import '../models/route_segment.dart';
 import '../models/seat_recommendation.dart';
 import '../models/weather_point.dart';
 import '../utils/formatters.dart';
-import 'sun_calculator.dart';
+import 'sun_exposure.dart';
 
 class RecommendationInput {
   const RecommendationInput({
@@ -43,71 +43,17 @@ class SeatEngine {
     // 1. SUN / SHADE ANALYSIS
     // ============================================================
 
-    var leftSunLoad = 0.0;
-    var rightSunLoad = 0.0;
-    var daylightWeight = 0.0;
-    var totalWeight = 0.0;
-    var sunOnRightWeight = 0.0;
+    final exposure = SunExposureCalculator.compute(
+      segments: segments,
+      departure: input.departure,
+      weatherSamples: input.weatherSamples,
+    );
 
-    for (final seg in segments) {
-      final weight = math.max(seg.lengthMeters, 1.0);
-      totalWeight += weight;
-
-      final time = input.departure.add(
-        Duration(seconds: seg.cumulativeSeconds.round()),
-      );
-
-      final sun = SunCalculator.position(
-        time.toUtc(),
-        seg.midpoint,
-      );
-
-      if (!sun.isDaylight) continue;
-
-      final weather = _weatherForSegment(
-        input,
-        seg,
-        segments,
-      );
-
-      final clearness = weather?.clearness ?? 0.8;
-
-      final altitudeRadians =
-          sun.altitudeDegrees * math.pi / 180.0;
-
-      final illumination =
-          math.max(0.0, math.sin(altitudeRadians));
-
-      final laterality =
-          math.cos(altitudeRadians).abs();
-
-      final relativeAngle = Geo.normalizeSignedDegrees(
-        sun.azimuthDegrees - seg.headingDegrees,
-      );
-
-      final perpendicular =
-          math.sin(relativeAngle * math.pi / 180.0).abs();
-
-      final load = weight *
-          illumination *
-          (0.35 + 0.65 * laterality) *
-          perpendicular *
-          clearness;
-
-      daylightWeight += weight * illumination;
-
-      final side = Geo.sideOfHeading(
-        seg.headingDegrees,
-        sun.azimuthDegrees,
-      );
-
-      if (side > 0) {
-        rightSunLoad += load;
-        sunOnRightWeight += weight;
-      } else if (side < 0) {
-        leftSunLoad += load;
-      }
-    }
+    final leftSunLoad = exposure.leftLoad;
+    final rightSunLoad = exposure.rightLoad;
+    final daylightWeight = exposure.daylightWeight;
+    final totalWeight = exposure.totalWeight;
+    final sunOnRightWeight = exposure.sunOnRightWeight;
 
     final sunOnRightFraction = totalWeight > 0
         ? (sunOnRightWeight / totalWeight).clamp(0.0, 1.0)
@@ -240,9 +186,6 @@ class SeatEngine {
     final maxScore =
         math.max(leftTotal, rightTotal);
 
-    final minScore =
-        math.min(leftTotal, rightTotal);
-
     final relativeGap = maxScore > 0
         ? gap / maxScore
         : 0.0;
@@ -326,32 +269,6 @@ class SeatEngine {
   // ============================================================
   // WEATHER
   // ============================================================
-
-  WeatherPoint? _weatherForSegment(
-    RecommendationInput input,
-    RouteSegment seg,
-    List<RouteSegment> segments,
-  ) {
-    if (input.weatherSamples.isEmpty) {
-      return null;
-    }
-
-    final index = segments.indexOf(seg);
-
-    final fraction = segments.length > 1
-        ? index / (segments.length - 1)
-        : 0.0;
-
-    final sampleIndex =
-        (fraction * (input.weatherSamples.length - 1))
-            .round()
-            .clamp(
-              0,
-              input.weatherSamples.length - 1,
-            );
-
-    return input.weatherSamples[sampleIndex];
-  }
 
   ({double left, double right}) _weatherScores(
     RecommendationInput input, {
@@ -687,7 +604,8 @@ class SeatEngine {
     reasons.add(
       'Estimated travel time is '
       '${Formatters.duration(Duration(seconds: input.durationSeconds.round()))}, '
-      'with a ${_crowdLabel(crowd).toLowerCase()} expected crowd.',
+      'Crowds are typically ${_crowdLabel(crowd).toLowerCase()} at this time '
+      'of day (a rough rule of thumb, not live data).',
     );
 
     // ------------------------------------------------------------

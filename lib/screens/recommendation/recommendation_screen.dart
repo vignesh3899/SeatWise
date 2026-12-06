@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/geo_coord.dart';
 import '../../models/journey.dart';
+import '../../models/route_context.dart';
 import '../../models/seat_recommendation.dart';
+import '../../providers/planner_controller.dart';
 import '../../providers/recommendation_controller.dart';
 import '../../widgets/attraction_tile.dart';
 import '../../widgets/error_view.dart';
@@ -14,6 +16,7 @@ import '../../widgets/weather_tile.dart';
 import '../feedback/feedback_screen.dart';
 import '../map/map_screen.dart';
 import '../scenic/scenic_highlights_screen.dart';
+import '../toolkit/journey_toolkit_screen.dart';
 import '../weather/weather_timeline_screen.dart';
 
 /// Shows a computed recommendation. Two entry points:
@@ -36,13 +39,27 @@ class RecommendationScreen extends ConsumerWidget {
           body: const ErrorView(message: 'This journey has no saved details.'),
         );
       }
+      final j = journey!;
+      final title = '${j.originLabel} → ${j.destinationLabel}';
       return _Content(
         recommendation: rec,
-        origin: journey!.origin,
-        destination: journey!.destination,
+        origin: j.origin,
+        destination: j.destination,
         polyline: const [],
-        journeyId: journey!.id,
-        title: '${journey!.originLabel} → ${journey!.destinationLabel}',
+        journeyId: j.id,
+        title: title,
+        // A saved journey keeps only its end points; the Phase 2 screens fetch
+        // the full route again the first time they need it.
+        toolkitRoute: RouteContext(
+          title: title,
+          origin: j.origin,
+          destination: j.destination,
+          departure: j.departureAt,
+          polyline: [j.origin, j.destination],
+          distanceMeters: 0,
+          durationSeconds: rec.etaSeconds,
+          recommendation: rec,
+        ),
       );
     }
 
@@ -61,6 +78,10 @@ class RecommendationScreen extends ConsumerWidget {
           if (bundle == null) {
             return const LoadingView(message: 'Preparing…');
           }
+          final planner = ref.read(plannerControllerProvider);
+          final title = planner.isReady
+              ? '${planner.origin!.shortName} → ${planner.destination!.shortName}'
+              : 'Your journey';
           return _Content(
             recommendation: bundle.recommendation,
             origin: bundle.route.polyline.first,
@@ -69,6 +90,16 @@ class RecommendationScreen extends ConsumerWidget {
             journeyId: '',
             title: null,
             embedAppBar: false,
+            toolkitRoute: RouteContext(
+              title: title,
+              origin: bundle.route.polyline.first,
+              destination: bundle.route.polyline.last,
+              departure: planner.departure,
+              polyline: bundle.route.polyline,
+              distanceMeters: bundle.route.distanceMeters,
+              durationSeconds: bundle.route.durationSeconds,
+              recommendation: bundle.recommendation,
+            ),
           );
         },
       ),
@@ -83,6 +114,7 @@ class _Content extends StatelessWidget {
     required this.destination,
     required this.polyline,
     required this.journeyId,
+    required this.toolkitRoute,
     this.title,
     this.embedAppBar = true,
   });
@@ -92,6 +124,7 @@ class _Content extends StatelessWidget {
   final GeoCoord destination;
   final List<GeoCoord> polyline;
   final String journeyId;
+  final RouteContext toolkitRoute;
   final String? title;
   final bool embedAppBar;
 
@@ -189,6 +222,16 @@ class _Content extends StatelessWidget {
           ),
           const SizedBox(height: 20),
         ],
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => JourneyToolkitScreen(route: toolkitRoute),
+            ),
+          ),
+          icon: const Icon(Icons.explore_outlined),
+          label: const Text('Journey toolkit: safety, seats, live trip'),
+        ),
+        const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(

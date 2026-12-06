@@ -12,6 +12,7 @@ class Env {
 
   static String get openRouteApiKey => _get('OPEN_ROUTE_API_KEY');
   static String get openWeatherApiKey => _get('OPEN_WEATHER_API_KEY');
+  static String get openCellIdApiKey => _get('OPENCELLID_API_KEY');
   static String get firebaseProjectId => _get('FIREBASE_PROJECT_ID');
   static String get firebaseApiKey => _get('FIREBASE_API_KEY');
 
@@ -21,6 +22,7 @@ class Env {
 
   static bool get hasRoutingKey => openRouteApiKey.isNotEmpty;
   static bool get hasWeatherKey => openWeatherApiKey.isNotEmpty;
+  static bool get hasOpenCellIdKey => openCellIdApiKey.isNotEmpty;
 
   /// Loads the `.env` file. Safe to call once during startup; if the file is
   /// absent (e.g. first checkout) it loads empty so the app still boots.
