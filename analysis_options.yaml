@@ -9,6 +9,9 @@ analyzer:
   exclude:
     - "**/*.g.dart"
     - "build/**"
+    - android/**
+    - web/**
+    - windows/**
 
 linter:
   rules:

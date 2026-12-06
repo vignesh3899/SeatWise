@@ -59,7 +59,7 @@ class SeatSideCard extends StatelessWidget {
                 _chip(
                   context,
                   Icons.groups_outlined,
-                  'Crowd ${recommendation.crowdLabel}',
+                  'Typical crowd: ${recommendation.crowdLabel} (est.)',
                 ),
               ],
             ),

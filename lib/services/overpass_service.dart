@@ -1,17 +1,33 @@
 import '../core/constants.dart';
+import '../core/exceptions.dart';
+import '../core/route_math.dart';
+import '../core/ttl_cache.dart';
 import '../models/attraction.dart';
+import '../models/bus_stop.dart';
+import '../models/emergency_facility.dart';
 import '../models/geo_coord.dart';
+import '../models/route_alert.dart';
 import 'api_client.dart';
+import 'overpass_parsers.dart';
 
 /// Client for the OpenStreetMap Overpass API (free, no key).
 ///
-/// Finds tourism / natural / historic points of interest inside a bounding box
-/// that encloses the route. The engine later assigns each attraction to the
-/// left or right side of travel.
+/// One place for all Overpass traffic: responses are cached for
+/// [AppConstants.overpassCacheTtl], identical in-flight queries are shared, a
+/// busy primary server is retried once, and a public mirror is tried when the
+/// primary fails. Note that every result is *map data*: it can be outdated or
+/// incomplete and is never presented as real-time.
 class OverpassService {
-  OverpassService(this._client);
+  OverpassService(this._client)
+      : _cache = TtlCache<String, List<dynamic>>(
+          ttl: AppConstants.overpassCacheTtl,
+          maxEntries: 24,
+        );
 
   final ApiClient _client;
+  final TtlCache<String, List<dynamic>> _cache;
+
+  static const Duration _queryTimeout = Duration(seconds: 60);
 
   /// OSM tags we treat as "scenic" or worth looking at from a bus window.
   static const List<String> _scenicKeys = [
@@ -22,7 +38,44 @@ class OverpassService {
     'waterway~"^(waterfall)\$"',
   ];
 
-  /// Returns attractions within [bbox] (south, west, north, east).
+  // --- Core request ------------------------------------------------------------
+
+  Future<List<dynamic>> _elements(String query) {
+    return _cache.getOrLoad(query, () async {
+      dynamic json;
+      try {
+        json = await _client.postForm(
+          Uri.parse(AppConstants.overpassBaseUrl),
+          {'data': query},
+          timeout: _queryTimeout,
+          retries: 1,
+        );
+      } on ApiException {
+        json = await _client.postForm(
+          Uri.parse(AppConstants.overpassFallbackUrl),
+          {'data': query},
+          timeout: _queryTimeout,
+        );
+      }
+
+      if (json is! Map<String, dynamic>) {
+        throw ParseException('Unexpected Overpass response.');
+      }
+      final elements = json['elements'];
+      final list = elements is List<dynamic> ? elements : const <dynamic>[];
+
+      // Overpass reports server-side failures as a 200 with a "remark".
+      final remark = json['remark'];
+      if (list.isEmpty && remark is String && remark.toLowerCase().contains('error')) {
+        throw ApiException('Overpass: $remark');
+      }
+      return list;
+    });
+  }
+
+  // --- Attractions (existing behaviour, now cached) ---------------------------
+
+  /// Returns attractions within the bounding box (south, west, north, east).
   Future<List<Attraction>> findAttractions({
     required double south,
     required double west,
@@ -30,9 +83,8 @@ class OverpassService {
     required double east,
   }) async {
     final bbox = '$south,$west,$north,$east';
-    final clauses = _scenicKeys
-        .map((k) => 'node[$k]($bbox);way[$k]($bbox);')
-        .join('\n');
+    final clauses =
+        _scenicKeys.map((k) => 'node[$k]($bbox);way[$k]($bbox);').join('\n');
 
     final query = '''
 [out:json][timeout:25];
@@ -42,13 +94,7 @@ $clauses
 out center 200;
 ''';
 
-    final json = await _client.postForm(
-      Uri.parse(AppConstants.overpassBaseUrl),
-      {'data': query},
-    );
-
-    final elements = (json as Map<String, dynamic>)['elements'] as List<dynamic>?;
-    if (elements == null) return const [];
+    final elements = await _elements(query);
 
     final result = <Attraction>[];
     for (final el in elements) {
@@ -73,6 +119,58 @@ out center 200;
     }
     return result;
   }
+
+  // --- Phase 2 corridor queries -----------------------------------------------
+
+  /// Hospitals, police stations and 24/7 pharmacies / clinics / fuel / food near
+  /// the route.
+  Future<List<EmergencyFacility>> findEmergencyFacilities(
+    RouteCorridor corridor, {
+    double radiusMeters = AppConstants.emergencyRadiusMeters,
+  }) async {
+    final around = corridor.overpassAround(radiusMeters);
+    final query = '''
+[out:json][timeout:50];
+(
+  nwr["amenity"~"^(hospital|police)\$"]($around);
+  nwr["amenity"~"^(clinic|pharmacy|fuel|restaurant|cafe|fast_food)\$"]["opening_hours"="24/7"]($around);
+);
+out center 600;
+''';
+    return OverpassParsers.facilities(await _elements(query), corridor);
+  }
+
+  /// Bus stops within [AppConstants.busStopCorridorMeters] of the route.
+  Future<List<BusStop>> findBusStops(RouteCorridor corridor) async {
+    final around = corridor.overpassAround(AppConstants.busStopCorridorMeters);
+    final query = '''
+[out:json][timeout:50];
+(
+  node["highway"="bus_stop"]($around);
+  nwr["public_transport"="platform"]["bus"="yes"]($around);
+);
+out center 500;
+''';
+    return OverpassParsers.busStops(await _elements(query), corridor);
+  }
+
+  /// Roadworks, closures and mapped hazards on the route (map data only).
+  Future<List<RouteAlert>> findRoadAlerts(RouteCorridor corridor) async {
+    final around = corridor.overpassAround(AppConstants.alertCorridorMeters);
+    final query = '''
+[out:json][timeout:50];
+(
+  way["highway"="construction"]($around);
+  way["highway"~"^(motorway|trunk|primary|secondary|tertiary)\$"]["access"="no"]($around);
+  way["highway"~"^(motorway|trunk|primary|secondary|tertiary)\$"]["motor_vehicle"="no"]($around);
+  nwr["hazard"]($around);
+);
+out meta center 300;
+''';
+    return OverpassParsers.osmAlerts(await _elements(query), corridor);
+  }
+
+  // --- Attraction helpers ------------------------------------------------------
 
   GeoCoord? _coordOf(Map<String, dynamic> e) {
     if (e['lat'] != null && e['lon'] != null) {

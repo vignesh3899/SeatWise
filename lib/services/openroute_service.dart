@@ -1,12 +1,15 @@
-import 'dart:convert';
-
 import '../config/env.dart';
+import '../core/constants.dart';
 import '../core/exceptions.dart';
 import '../models/geo_coord.dart';
 import '../models/route_data.dart';
 import 'api_client.dart';
-import 'package:http/http.dart' as http;
 
+/// Client for OpenRouteService Directions v2 (free API key required).
+///
+/// Goes through the shared [ApiClient] (timeouts, User-Agent, error mapping).
+/// Nothing sensitive is ever logged: the API key stays in the Authorization
+/// header only.
 class OpenRouteService {
   OpenRouteService(this._client);
 
@@ -21,45 +24,27 @@ class OpenRouteService {
       throw ApiException('OpenRouteService API key is not configured.');
     }
 
-    final uri = Uri.https(
-      'api.openrouteservice.org',
-      '/v2/directions/$profile/geojson',
+    final uri = Uri.parse(
+      '${AppConstants.orsBaseUrl}/v2/directions/$profile/geojson',
     );
 
-    final body = {
-      'coordinates': [
-        [origin.lng, origin.lat],
-        [destination.lng, destination.lat],
-      ],
-      'instructions': false,
-      'elevation': false,
-    };
+    final json = await _client.postJson(
+      uri,
+      headers: {
+        'Authorization': Env.openRouteApiKey,
+        'Accept': 'application/json, application/geo+json',
+      },
+      body: {
+        'coordinates': [
+          [origin.lng, origin.lat],
+          [destination.lng, destination.lat],
+        ],
+        'instructions': false,
+        'elevation': false,
+      },
+      timeout: const Duration(seconds: 30),
+    );
 
-    print('========== ORS REQUEST ==========');
-    print(uri);
-    print(jsonEncode(body));
-    print('API KEY: ${Env.openRouteApiKey}');
-    print('=================================');
-
-    
-
-  final response = await http.post(
-  uri,
-  headers: {
-    'Authorization': Env.openRouteApiKey.trim(),
-    'Content-Type': 'application/json',
-  },
-  body: jsonEncode(body),
-);
-
-print("STATUS: ${response.statusCode}");
-print("BODY: ${response.body}");
-if (response.statusCode != 200) {
-  throw ApiException(response.body);
-}
-
-final json = jsonDecode(response.body);
-
-return RouteData.fromOrsJson(json as Map<String, dynamic>);
+    return RouteData.fromOrsJson(json as Map<String, dynamic>);
   }
 }

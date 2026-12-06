@@ -1,6 +1,6 @@
 import {ENGINE, GeoCoord, RouteData} from '../models/types';
 
-const ORS_BASE = 'https://api.openrouteservice.org';
+const ORS_BASE = 'https://api.heigit.org/openrouteservice/v2/directions/';
 
 /** Fetches a driving route from OpenRouteService (GeoJSON endpoint). */
 export async function getRoute(

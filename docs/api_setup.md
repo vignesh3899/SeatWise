@@ -50,3 +50,14 @@ and altitude for any time and location, entirely offline.
 - **Cloud Functions**: `functions/src/index.ts` reads Firebase **secrets**
   (`OPEN_ROUTE_API_KEY`, `OPEN_WEATHER_API_KEY`), falling back to
   `functions/.env` (`process.env`) during local emulation.
+
+## OpenCelliD (optional, Phase 2 "Network coverage")
+
+1. Create a free account at https://opencellid.org/ and request an API key.
+2. Add it to your `.env` file: `OPENCELLID_API_KEY=your_key_here`.
+3. Restart the app (`flutter run`). Without a key the Network coverage screen shows
+   a setup message instead of data.
+
+The free tier has daily request limits. SeatWise makes at most 8 requests per route
+and caches the answers for 24 hours. OpenCelliD is a crowd-sourced database of cell
+tower locations: it is not a signal-strength map and is incomplete in rural areas.

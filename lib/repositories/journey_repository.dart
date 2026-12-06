@@ -20,10 +20,13 @@ class JourneyRepository {
     return _collection
         .where('userId', isEqualTo: userId)
         .orderBy('createdAt', descending: true)
+        .limit(AppConstants.journeyHistoryLimit)
         .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => Journey.fromJson(doc.id, doc.data()))
-            .toList());
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => Journey.fromJson(doc.id, doc.data()))
+              .toList(),
+        );
   }
 
   Future<Result<Journey>> save(Journey journey) async {
