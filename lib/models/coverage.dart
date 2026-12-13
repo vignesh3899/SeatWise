@@ -4,11 +4,16 @@ import 'geo_coord.dart';
 
 /// Estimated mobile coverage at a point. These are inferred from how many
 /// cell-tower records exist nearby; they are not signal measurements.
+///
+/// [noRecords] (the database lists NO towers) is deliberately different from
+/// [possiblyWeak] (a few towers) and [noData] (the lookup itself failed):
+/// an unmapped area may have excellent or no coverage, and we cannot tell.
 enum CoverageLevel {
   likelyGood('Likely good'),
   likelyFair('Likely fair'),
   possiblyWeak('Possibly weak'),
-  noData('No data');
+  noRecords('No tower records'),
+  noData('Lookup failed');
 
   const CoverageLevel(this.label);
   final String label;
@@ -33,7 +38,7 @@ class CoverageSample extends Equatable {
   List<Object?> get props => [location, towerCount, level];
 }
 
-/// A stretch of the route (in km from the start) with possibly weak coverage.
+/// A stretch of the route (in km from the start) with a given coverage level.
 class WeakStretch extends Equatable {
   const WeakStretch({required this.startKm, required this.endKm});
 

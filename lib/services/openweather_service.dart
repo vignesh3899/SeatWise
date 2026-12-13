@@ -2,51 +2,95 @@ import '../config/env.dart';
 import '../core/constants.dart';
 import '../core/exceptions.dart';
 import '../core/ttl_cache.dart';
+import '../engine/forecast_selector.dart';
 import '../models/geo_coord.dart';
 import '../models/weather_point.dart';
 import 'api_client.dart';
+import 'server_proxy.dart';
 
-/// Client for the free OpenWeather "current weather" API.
-/// Docs: https://openweathermap.org/current
+/// Weather from OpenWeather's free APIs.
 ///
-/// The free tier does not expose per-minute forecasts along an arbitrary path,
-/// so we sample current conditions at a handful of points along the route. This
-/// is a good proxy for a short/medium bus journey. Results are cached for
-/// [AppConstants.weatherCacheTtl] so re-running the same trip costs no calls.
+/// For the moment a bus reaches a point on the route:
+///  * soon (within ~90 min): the live observation;
+///  * later, up to ~5 days: the 3-hourly FORECAST slot nearest that time;
+///  * further ahead: nothing. SeatWise does not pretend to know.
+///
+/// Release builds use the Cloud Functions proxy; debug builds may use a
+/// build-time key. Responses are cached per ~1 km.
 class OpenWeatherService {
-  OpenWeatherService(this._client)
-      : _cache = TtlCache<String, WeatherPoint>(
+  OpenWeatherService(this._client, {ServerProxy? proxy})
+      : _proxy = proxy,
+        _current = TtlCache<String, WeatherPoint>(
           ttl: AppConstants.weatherCacheTtl,
           maxEntries: 48,
+        ),
+        _forecast = TtlCache<String, Map<String, dynamic>>(
+          ttl: AppConstants.forecastCacheTtl,
+          maxEntries: 24,
         );
 
   final ApiClient _client;
-  final TtlCache<String, WeatherPoint> _cache;
+  final ServerProxy? _proxy;
+  final TtlCache<String, WeatherPoint> _current;
+  final TtlCache<String, Map<String, dynamic>> _forecast;
 
-  Future<WeatherPoint> getWeatherAt(GeoCoord coord) async {
-    if (!Env.hasWeatherKey) {
-      throw ApiException('OpenWeather API key is not configured.');
+  static String _cell(GeoCoord c) =>
+      '${c.lat.toStringAsFixed(2)},${c.lng.toStringAsFixed(2)}';
+
+  void _ensureAvailable() {
+    if (!Env.weatherAvailable) {
+      throw ApiException('Weather is not configured. See guide.txt.');
     }
+  }
 
-    // ~1 km grid: nearby requests share one API call.
-    final key = '${coord.lat.toStringAsFixed(2)},${coord.lng.toStringAsFixed(2)}';
-    return _cache.getOrLoad(key, () async {
-      final uri =
-          Uri.parse('${AppConstants.openWeatherBaseUrl}/weather').replace(
-        queryParameters: {
-          'lat': coord.lat.toString(),
-          'lon': coord.lng.toString(),
-          'units': 'metric',
-          'appid': Env.openWeatherApiKey,
-        },
-      );
-      final json = await _client.getJson(uri);
-      return WeatherPoint.fromOpenWeatherJson(json as Map<String, dynamic>);
+  Future<Map<String, dynamic>> _fetch(String kind, GeoCoord coord) async {
+    final proxy = _proxy;
+    if (Env.useServerProxy && proxy != null) {
+      return proxy.call('weatherProxy', {
+        'lat': coord.lat,
+        'lng': coord.lng,
+        'mode': kind == 'forecast' ? 'forecast' : 'current',
+      });
+    }
+    final uri = Uri.parse('${AppConstants.openWeatherBaseUrl}/$kind').replace(
+      queryParameters: {
+        'lat': coord.lat.toString(),
+        'lon': coord.lng.toString(),
+        'units': 'metric',
+        'appid': Env.openWeatherApiKey,
+      },
+    );
+    return (await _client.getJson(uri)) as Map<String, dynamic>;
+  }
+
+  /// Current weather at [coord] (cached ~10 minutes).
+  Future<WeatherPoint> getWeatherAt(GeoCoord coord) async {
+    _ensureAvailable();
+    return _current.getOrLoad(_cell(coord), () async {
+      final json = await _fetch('weather', coord);
+      return WeatherPoint.fromOpenWeatherJson(json);
     });
   }
 
-  /// Fetches weather for several sample points concurrently.
-  Future<List<WeatherPoint>> getWeatherForPoints(List<GeoCoord> points) {
-    return Future.wait(points.map(getWeatherAt));
+  /// Weather for when the bus reaches [coord] at [when], or null when that is
+  /// beyond the forecast horizon or no forecast slot is near.
+  Future<WeatherPoint?> getWeatherFor(
+    GeoCoord coord,
+    DateTime when, {
+    DateTime? now,
+  }) async {
+    _ensureAvailable();
+    switch (ForecastSelector.lookupFor(now ?? DateTime.now(), when)) {
+      case WeatherLookup.current:
+        return getWeatherAt(coord);
+      case WeatherLookup.forecast:
+        final json = await _forecast.getOrLoad(
+          _cell(coord),
+          () => _fetch('forecast', coord),
+        );
+        return ForecastSelector.pick(json, when);
+      case WeatherLookup.unavailable:
+        return null;
+    }
   }
 }

@@ -39,6 +39,8 @@ class JourneyTracker {
   late final double totalMeters;
   late final double _plannedSpeed;
 
+  DateTime? _firstFixTime;
+  double _firstAlong = 0;
   int? _lastSegment;
   double _lastAlong = 0;
   double? _speedEma;
@@ -53,10 +55,12 @@ class JourneyTracker {
     double? speedMetersPerSecond,
   }) {
     final hit = _snap(position);
+    _firstFixTime ??= time;
 
     var along = hit.alongMeters;
     // Ignore small backwards jumps caused by GPS jitter.
     if (along < _lastAlong && _lastAlong - along < 200) along = _lastAlong;
+    if (_lastSegment == null) _firstAlong = along;
     _lastAlong = along;
     _lastSegment = hit.segmentIndex;
 
@@ -79,12 +83,25 @@ class JourneyTracker {
       _arrived = true;
     }
 
-    final effectiveSpeed = math.max(
-      minSpeedMetersPerSecond,
-      _speedEma == null
-          ? _plannedSpeed
-          : 0.5 * _speedEma! + 0.5 * _plannedSpeed,
-    );
+    // Best available speed, from most to least informative: the pace over the
+    // whole journey so far (it includes real-world stops), then recent GPS
+    // speed blended with the plan, then the plan alone.
+    final elapsed = time.difference(_firstFixTime!).inSeconds;
+    final covered = along - _firstAlong;
+    double speed;
+    EtaBasis basis;
+    if (elapsed >= 300 && covered >= 1500) {
+      final overall = covered / elapsed;
+      speed = 0.6 * overall + 0.4 * (_speedEma ?? overall);
+      basis = EtaBasis.journeyPace;
+    } else if (_speedEma != null) {
+      speed = 0.5 * _speedEma! + 0.5 * _plannedSpeed;
+      basis = EtaBasis.recentSpeed;
+    } else {
+      speed = _plannedSpeed;
+      basis = EtaBasis.planned;
+    }
+    final effectiveSpeed = math.max(minSpeedMetersPerSecond, speed);
     final remainingDuration = _arrived
         ? Duration.zero
         : Duration(seconds: (remaining / effectiveSpeed).round());
@@ -100,6 +117,7 @@ class JourneyTracker {
       remainingDuration: remainingDuration,
       hasArrived: _arrived,
       speedMetersPerSecond: _speedEma,
+      etaBasis: basis,
     );
   }
 

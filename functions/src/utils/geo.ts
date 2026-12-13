@@ -56,3 +56,31 @@ export function crossTrackDistanceMeters(
 export function midpoint(a: GeoCoord, b: GeoCoord): GeoCoord {
   return {lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2};
 }
+
+const METERS_PER_DEG_LAT = 110540;
+const METERS_PER_DEG_LNG = 111320;
+
+export interface SegmentProjection {
+  /** Distance to the closest point ON the segment (not its infinite line). */
+  distanceMeters: number;
+  /** >0: point is LEFT of the direction of travel, <0: RIGHT. */
+  cross: number;
+}
+
+/** Port of the Dart `RouteMath.projectOnSegment` (planar approximation). */
+export function projectOnSegment(
+  p: GeoCoord,
+  a: GeoCoord,
+  b: GeoCoord
+): SegmentProjection {
+  const cosLat = Math.cos((a.lat * Math.PI) / 180);
+  const px = (p.lng - a.lng) * cosLat * METERS_PER_DEG_LNG;
+  const py = (p.lat - a.lat) * METERS_PER_DEG_LAT;
+  const bx = (b.lng - a.lng) * cosLat * METERS_PER_DEG_LNG;
+  const by = (b.lat - a.lat) * METERS_PER_DEG_LAT;
+  const len2 = bx * bx + by * by;
+  const t = len2 === 0 ? 0 : Math.min(1, Math.max(0, (px * bx + py * by) / len2));
+  const dx = px - bx * t;
+  const dy = py - by * t;
+  return {distanceMeters: Math.sqrt(dx * dx + dy * dy), cross: bx * py - by * px};
+}

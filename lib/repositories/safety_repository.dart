@@ -9,8 +9,10 @@ import '../models/geo_coord.dart';
 import '../models/route_alert.dart';
 import '../models/route_context.dart';
 import '../services/connectivity_service.dart';
+import '../utils/background.dart';
 import '../services/overpass_service.dart';
 import '../services/report_parsers.dart';
+import '../services/server_proxy.dart';
 import 'cell_query.dart';
 
 /// Alerts for a route, from two independent sources. One can fail without
@@ -35,20 +37,23 @@ class SafetyRepository {
   SafetyRepository({
     required OverpassService overpass,
     required ConnectivityService connectivity,
+    required ServerProxy proxy,
     FirebaseFirestore? firestore,
   })  : _overpass = overpass,
         _connectivity = connectivity,
+        _proxy = proxy,
         _firestore = firestore ?? FirebaseFirestore.instance;
 
   final OverpassService _overpass;
   final ConnectivityService _connectivity;
+  final ServerProxy _proxy;
   final FirebaseFirestore _firestore;
 
   Future<Result<AlertsReport>> alertsAlongRoute(RouteContext route) async {
     if (!await _connectivity.isOnline) {
       return const ResultFailure(NetworkFailure());
     }
-    final corridor = RouteCorridor.fromPolyline(route.polyline);
+    final corridor = await buildCorridor(route.polyline);
     if (!corridor.isUsable) {
       return const ResultFailure(
         EngineFailure('This route is too short to search.'),
@@ -115,38 +120,43 @@ class SafetyRepository {
     return alerts;
   }
 
-  /// Submits a report from the traveller's current position. The document id
-  /// starts with the user id (enforced by firestore.rules) so no user id has
-  /// to be stored inside the document where other users could read it.
+  /// Submits a report through the `submitRouteReport` Cloud Function.
+  ///
+  /// The server checks the user and App Check, validates every field, rate
+  /// limits the user, and stores the report WITHOUT any user id and with the
+  /// location rounded to about 220 m. The precise position you send here is
+  /// never saved. Clients cannot write reports directly (see firestore.rules).
   Future<Result<void>> submitReport({
-    required String userId,
     required AlertType type,
     required AlertSeverity severity,
     required GeoCoord location,
     String note = '',
-  }) async {
-    try {
-      final trimmed = note.trim();
-      final id = '${userId}_${DateTime.now().millisecondsSinceEpoch}';
-      await _firestore
-          .collection(AppConstants.routeReportsCollection)
-          .doc(id)
-          .set({
-        'type': type.name,
-        'severity': severity.name,
-        'note': trimmed.length > ReportParsers.maxNoteLength
-            ? trimmed.substring(0, ReportParsers.maxNoteLength)
-            : trimmed,
-        'lat': location.lat,
-        'lng': location.lng,
-        'cellId': RouteMath.cellId(location),
-        'createdAt': FieldValue.serverTimestamp(),
-        'expireAt':
-            Timestamp.fromDate(DateTime.now().add(const Duration(days: 1))),
-      });
-      return const Success(null);
-    } catch (e) {
-      return ResultFailure(DatabaseFailure('Could not submit your report: $e'));
-    }
+  }) {
+    return guardRemote<void>(
+      () async {
+        clearReportCache();
+        await _proxy.call('submitRouteReport', {
+          'type': type.name,
+          'severity': severity.name,
+          'note': note,
+          'lat': location.lat,
+          'lng': location.lng,
+        });
+      },
+      what: 'submit your report',
+    );
+  }
+
+  /// Flags a community alert as wrong or abusive. After
+  /// `AppConstants.reportHideFlagCount` flags from different people it is hidden.
+  Future<Result<void>> flagReport(String alertId) {
+    final reportId = alertId.startsWith('c_') ? alertId.substring(2) : alertId;
+    return guardRemote<void>(
+      () async {
+        clearReportCache();
+        await _proxy.call('flagReport', {'kind': 'route', 'reportId': reportId});
+      },
+      what: 'flag this report',
+    );
   }
 }

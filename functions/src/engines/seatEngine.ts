@@ -8,9 +8,8 @@ import {
   WeatherPoint,
 } from '../models/types';
 import {
-  bearingDegrees,
-  crossTrackDistanceMeters,
   normalizeSignedDegrees,
+  projectOnSegment,
   sideOfHeading,
 } from '../utils/geo';
 import {sunPosition} from './sunCalc';
@@ -112,7 +111,7 @@ export function recommend(input: EngineInput): SeatRecommendation {
       0,
       1
     );
-    const value = (a.rating ?? 2.5) * (0.4 + 0.6 * proximity);
+    const value = (a.prominence ?? 2.5) * (0.4 + 0.6 * proximity);
     if (a.side === 'left') scenicLeftRaw += value;
     else if (a.side === 'right') scenicRightRaw += value;
   }
@@ -136,7 +135,15 @@ export function recommend(input: EngineInput): SeatRecommendation {
   let side: SeatSide;
   if (gap < ENGINE.tieThreshold) side = 'either';
   else side = left.total > right.total ? 'left' : 'right';
-  const confidence = clamp(gap / 25.0, 0, 1);
+  // Confidence reflects how far apart the sides are, relative to the better
+  // one. Mirrors the Dart engine (lib/engine/seat_engine.dart) exactly.
+  const maxScore = Math.max(left.total, right.total);
+  const relativeGap = maxScore > 0 ? gap / maxScore : 0;
+  const confidence = clamp(
+    side === 'either' ? 0.1 + relativeGap * 0.4 : 0.5 + relativeGap * 0.5,
+    0,
+    1
+  );
 
   const crowd = estimateCrowd(input.departure, input.distanceMeters);
   const reasons = buildReasons(
@@ -196,22 +203,28 @@ function assignSides(
 ): Attraction[] {
   const result: Attraction[] = [];
   for (const a of attractions) {
-    let nearest: RouteSegment | null = null;
-    let nearestDist = Number.POSITIVE_INFINITY;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    let bestCross = 0;
+    // Distance to the nearest point ON a segment, not its infinite extension.
     for (const seg of segments) {
-      const d = crossTrackDistanceMeters(seg.start, seg.end, a.location);
-      if (d < nearestDist) {
-        nearestDist = d;
-        nearest = seg;
+      const p = projectOnSegment(a.location, seg.start, seg.end);
+      if (p.distanceMeters < bestDistance) {
+        bestDistance = p.distanceMeters;
+        bestCross = p.cross;
       }
     }
-    if (!nearest) continue;
-    const bearingToA = bearingDegrees(nearest.midpoint, a.location);
-    const sign = sideOfHeading(nearest.headingDegrees, bearingToA);
-    const side: SeatSide = sign > 0 ? 'right' : sign < 0 ? 'left' : 'either';
-    result.push({...a, side, distanceFromRouteMeters: nearestDist});
+    if (bestDistance === Number.POSITIVE_INFINITY) continue;
+    const side: SeatSide =
+      bestDistance < ENGINE.sideAmbiguityMeters
+        ? 'either'
+        : bestCross > 0
+          ? 'left'
+          : bestCross < 0
+            ? 'right'
+            : 'either';
+    result.push({...a, side, distanceFromRouteMeters: bestDistance});
   }
-  result.sort((x, y) => (y.rating ?? 0) - (x.rating ?? 0));
+  result.sort((x, y) => (y.prominence ?? 0) - (x.prominence ?? 0));
   return result.filter(
     (a) => a.distanceFromRouteMeters <= ENGINE.attractionSearchRadiusMeters
   );
@@ -273,71 +286,105 @@ function buildReasons(
   attractions: Attraction[],
   crowd: number
 ): string[] {
+  // Mirrors `_buildReasons` in lib/engine/seat_engine.dart sentence for
+  // sentence (checked by test/parity.test.ts).
   const reasons: string[] = [];
-  const sunnySide = sunOnRightFraction >= 0.5 ? 'right' : 'left';
-  const shadeSide = sunnySide === 'right' ? 'left' : 'right';
-  const sunnyPct =
-    (sunOnRightFraction >= 0.5 ? sunOnRightFraction : 1 - sunOnRightFraction) *
-    100;
 
   if (isDaylightTrip) {
-    reasons.push(
-      `The sun is on the ${sunnySide} for about ${Math.round(
-        sunnyPct
-      )}% of the trip, so the ${shadeSide} side stays shadier and cooler.`
-    );
+    const rightSunPercent = sunOnRightFraction * 100;
+    const leftSunPercent = (1.0 - sunOnRightFraction) * 100;
+    if (Math.abs(rightSunPercent - leftSunPercent) >= 10) {
+      const sunnySide = rightSunPercent > leftSunPercent ? 'right' : 'left';
+      const shadeSide = sunnySide === 'right' ? 'left' : 'right';
+      const sunnyPct = Math.max(rightSunPercent, leftSunPercent);
+      reasons.push(
+        `The sun is on the ${sunnySide} for about ${Math.round(sunnyPct)}% of ` +
+          `the trip, so the ${shadeSide} side gets more shade.`
+      );
+    } else {
+      reasons.push(
+        'Sun exposure is fairly balanced between both sides of the route.'
+      );
+    }
   } else {
     reasons.push(
-      'Most of this trip happens after sunset, so sun and shade barely affect ' +
-        'your comfort.'
+      'Most of this trip happens after sunset, so sun and shade have little ' +
+        'effect on comfort.'
     );
   }
 
-  const scenicSide = right.scenic > left.scenic ? 'right' : 'left';
-  const picks = attractions
-    .filter((a) => a.side === scenicSide)
-    .slice(0, 3)
-    .map((a) => a.name);
-  if (picks.length > 0) {
+  const scoreGap = Math.abs(left.total - right.total);
+  if (scoreGap < ENGINE.tieThreshold) {
     reasons.push(
-      `Scenic highlights on the ${scenicSide} include ${picks.join(', ')}.`
+      `Both sides score very similarly (${dartRound(left.total)} vs ` +
+        `${dartRound(right.total)}), so there is no strong seating advantage.`
     );
+  } else {
+    const betterSide = left.total > right.total ? 'left' : 'right';
+    reasons.push(
+      `The ${betterSide} side has the stronger overall score ` +
+        `(${dartRound(Math.max(left.total, right.total))} vs ` +
+        `${dartRound(Math.min(left.total, right.total))}).`
+    );
+  }
+
+  const scenicDifference = Math.abs(left.scenic - right.scenic);
+  if (scenicDifference >= 8) {
+    const scenicSide = left.scenic > right.scenic ? 'left' : 'right';
+    const picks = attractions.filter((a) => a.side === scenicSide).slice(0, 3);
+    if (picks.length > 0) {
+      reasons.push(
+        `The ${scenicSide} side has better nearby views, including ` +
+          `${picks.map((a) => a.name).join(', ')}.`
+      );
+    } else {
+      reasons.push(`The ${scenicSide} side has a stronger scenic score.`);
+    }
   } else if (attractions.length === 0) {
     reasons.push('No standout landmarks were found close to this route.');
+  } else {
+    reasons.push('Scenic opportunities are fairly balanced between both sides.');
   }
 
   if (input.weatherSamples.length > 0) {
     const w = input.weatherSamples[0];
+    const temp = `${dartRound(w.temperatureC)}°C`;
     if (isRaining(w)) {
       reasons.push(
-        `Rain is likely along the way (${w.description}); expect some window ` +
-          'streaking on both sides.'
+        `Rain is likely along the way (${w.description}); expect similar ` +
+          'conditions on both sides.'
       );
     } else if (w.temperatureC >= 30) {
+      reasons.push(`It is hot (~${temp}), so shade has a stronger comfort benefit.`);
+    } else if (w.temperatureC >= 26) {
       reasons.push(
-        `It is hot (~${Math.round(
-          w.temperatureC
-        )}°C), which makes the shaded side noticeably more comfortable.`
+        `Conditions are warm (~${temp}), so shaded areas may feel more comfortable.`
       );
     } else {
       reasons.push(
-        `Weather looks ${
-          w.description || w.condition.toLowerCase()
-        } (~${Math.round(w.temperatureC)}°C).`
+        `Weather looks ${w.description === '' ? w.condition.toLowerCase() : w.description} (~${temp}).`
       );
     }
   }
 
   reasons.push(
-    `Estimated travel time is ${formatDuration(
-      input.durationSeconds
-    )}, with a ${crowdLabel(crowd).toLowerCase()} expected crowd.`
+    `Estimated travel time is ${formatDuration(input.durationSeconds)} ` +
+      '(typical driving time, not live traffic). ' +
+      `Crowds are typically ${crowdLabel(crowd).toLowerCase()} at this time of day ` +
+      '(a rough rule of thumb, not live data).'
   );
 
   if (side === 'either') {
-    reasons.push('The two sides are very close, so pick whichever seat you like.');
+    reasons.push(
+      'The two sides are very close overall, so choose whichever seat you prefer.'
+    );
   }
   return reasons;
+}
+
+/** Dart's `num.round()` rounds halves away from zero; JS rounds them up. */
+function dartRound(value: number): number {
+  return value < 0 ? -Math.round(-value) : Math.round(value);
 }
 
 function headline(side: SeatSide): string {
@@ -355,7 +402,7 @@ function neutral(input: EngineInput, why: string): SeatRecommendation {
   const scores: SideScores = {comfort: 50, scenic: 50, weather: 50, total: 50};
   return {
     recommendedSide: 'either',
-    confidence: 0,
+    confidence: 0.1,
     leftScores: scores,
     rightScores: scores,
     headline: 'Either side works for this trip',

@@ -22,6 +22,7 @@ class CoverageScreen extends ConsumerWidget {
         CoverageLevel.likelyGood => Colors.green.shade600,
         CoverageLevel.likelyFair => Colors.amber.shade700,
         CoverageLevel.possiblyWeak => Colors.red.shade500,
+        CoverageLevel.noRecords => Colors.blueGrey,
         CoverageLevel.noData => Colors.grey,
       };
 
@@ -76,6 +77,7 @@ class _Content extends ConsumerWidget {
     final total = samples.isEmpty ? 0.0 : samples.last.distanceAlongRouteMeters;
     final estimator = ref.watch(coverageRepositoryProvider).estimator;
     final stretches = estimator.weakStretches(samples, total);
+    final unmapped = estimator.unmappedStretches(samples, total);
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -170,8 +172,33 @@ class _Content extends ConsumerWidget {
                 color: CoverageScreen.levelColor(CoverageLevel.possiblyWeak),
               ),
               title: Text('Km ${s.startKm.round()} to ${s.endKm.round()}'),
-              subtitle: const Text('Few tower records on file; signal may drop.'),
+              subtitle: const Text('Only 1-2 tower records on file; signal may drop.'),
             ),
+        const SizedBox(height: 16),
+        Text('Unmapped areas (unknown)', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 4),
+        if (unmapped.isEmpty)
+          Text(
+            'Every sampled point has at least some tower records.',
+            style: theme.textTheme.bodyMedium,
+          )
+        else ...[
+          Text(
+            'The database lists NO towers here. That can mean poor coverage or '
+            'simply that nobody has mapped it. SeatWise cannot tell which.',
+            style: theme.textTheme.bodySmall,
+          ),
+          for (final s in unmapped)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(
+                Icons.help_outline,
+                color: CoverageScreen.levelColor(CoverageLevel.noRecords),
+              ),
+              title: Text('Km ${s.startKm.round()} to ${s.endKm.round()}'),
+              subtitle: const Text('No tower records: unknown, not "no signal".'),
+            ),
+        ],
         const Divider(height: 32),
         Text('Sample points', style: theme.textTheme.titleMedium),
         for (final s in samples)

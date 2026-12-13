@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../models/seat_layout.dart';
 import '../../models/seat_preferences.dart';
 import '../../providers/seat_preferences_controller.dart';
 import '../../widgets/async_body.dart';
+import '../../widgets/bus_layout_picker.dart';
 
 /// Feature 6: saved seating preferences used by the personalised seat pick.
 class SeatPreferencesScreen extends ConsumerWidget {
@@ -82,21 +82,14 @@ class SeatPreferencesScreen extends ConsumerWidget {
               style: Theme.of(context).textTheme.titleSmall,
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final l in BusLayout.all)
-                  ChoiceChip(
-                    label: Text(l.name),
-                    selected: l.id == p.layoutId,
-                    onSelected: (_) =>
-                        _save(context, ref, p.copyWith(layoutId: l.id)),
-                  ),
-              ],
+            BusLayoutPicker(
+              selectedId: p.layoutId,
+              onChanged: (id) => _save(context, ref, p.copyWith(layoutId: id)),
             ),
             const SizedBox(height: 8),
             Text(
-              'The seat map is a generic template; pick the closest match.',
+              'No operator seat maps are available, so pick the closest preset or '
+              'describe your own bus.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],

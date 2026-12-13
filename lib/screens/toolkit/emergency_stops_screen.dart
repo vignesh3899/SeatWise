@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/data_source.dart';
 import '../../models/emergency_facility.dart';
+import '../../repositories/emergency_repository.dart';
 import '../../models/route_context.dart';
 import '../../providers/feature_providers.dart';
 import '../../providers/route_insights_providers.dart';
@@ -41,17 +42,18 @@ class _EmergencyStopsScreenState extends ConsumerState<EmergencyStopsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Emergency stops')),
-      body: AsyncBody<List<EmergencyFacility>>(
+      body: AsyncBody<EmergencyReport>(
         value: facilities,
         loadingMessage: 'Searching along your route…',
         onRetry: () => ref.invalidate(emergencyFacilitiesProvider(widget.route)),
-        isEmpty: (list) => list.isEmpty,
+        isEmpty: (r) => r.facilities.isEmpty,
         emptyTitle: 'Nothing found near this route',
         emptyMessage:
             'OpenStreetMap has no hospitals or police stations within 3 km of this '
             'route. That can mean the area is poorly mapped, not that none exist.',
         emptyIcon: Icons.local_hospital_outlined,
-        builder: (all) {
+        builder: (report) {
+          final all = report.facilities;
           final shown = all
               .where((f) => _types.contains(f.type))
               .where((f) => !_only24h || f.is24h)
@@ -60,9 +62,10 @@ class _EmergencyStopsScreenState extends ConsumerState<EmergencyStopsScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              const DataKindChip(
+              DataKindChip(
                 kind: DataKind.mapData,
                 sourceLabel: 'OpenStreetMap',
+                updated: report.fetchedAt,
               ),
               const SizedBox(height: 12),
               InfoBanner(
@@ -165,6 +168,19 @@ class _FacilityCard extends ConsumerWidget {
             Text(details.join(' · '), style: theme.textTheme.bodySmall),
             if (f.address != null)
               Text(f.address!, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 2),
+            Text(
+              f.freshnessDate == null
+                  ? 'No verification date on OpenStreetMap: please call to confirm.'
+                  : '${f.lastCheckedOn != null ? 'Verified' : 'Last edited'} on '
+                      '${f.freshnessDate!.toLocal().toString().substring(0, 10)}'
+                      '${f.isStale(DateTime.now()) ? ' (over 2 years ago: may be outdated)' : ''}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: f.isStale(DateTime.now())
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -192,7 +208,8 @@ class _FacilityCard extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Row(
+            Wrap(
+              spacing: 4,
               children: [
                 TextButton.icon(
                   onPressed: () async {
@@ -207,6 +224,11 @@ class _FacilityCard extends ConsumerWidget {
                   },
                   icon: const Icon(Icons.directions_outlined),
                   label: const Text('Directions'),
+                ),
+                TextButton.icon(
+                  onPressed: () => launcher.openUrl(f.osmUrl),
+                  icon: const Icon(Icons.edit_location_alt_outlined),
+                  label: const Text('Fix on OSM'),
                 ),
                 if (f.phone != null)
                   TextButton.icon(

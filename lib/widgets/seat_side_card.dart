@@ -54,7 +54,7 @@ class SeatSideCard extends StatelessWidget {
                 _chip(
                   context,
                   Icons.schedule,
-                  'ETA ${Formatters.duration(recommendation.eta)}',
+                  'Typical drive ${Formatters.duration(recommendation.eta)} (no live traffic)',
                 ),
                 _chip(
                   context,

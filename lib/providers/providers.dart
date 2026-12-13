@@ -13,6 +13,7 @@ import '../services/nominatim_service.dart';
 import '../services/openroute_service.dart';
 import '../services/openweather_service.dart';
 import '../services/overpass_service.dart';
+import '../services/server_proxy.dart';
 
 /// Central dependency-injection graph for SeatWise. Every service and repository
 /// is exposed as a Riverpod provider so screens/controllers depend on
@@ -36,12 +37,20 @@ final connectivityServiceProvider =
 
 // --- Services ----------------------------------------------------------------
 
+final serverProxyProvider = Provider<ServerProxy>((ref) => ServerProxy());
+
 final openRouteServiceProvider = Provider<OpenRouteService>(
-  (ref) => OpenRouteService(ref.watch(apiClientProvider)),
+  (ref) => OpenRouteService(
+    ref.watch(apiClientProvider),
+    proxy: ref.watch(serverProxyProvider),
+  ),
 );
 
 final openWeatherServiceProvider = Provider<OpenWeatherService>(
-  (ref) => OpenWeatherService(ref.watch(apiClientProvider)),
+  (ref) => OpenWeatherService(
+    ref.watch(apiClientProvider),
+    proxy: ref.watch(serverProxyProvider),
+  ),
 );
 
 final nominatimServiceProvider = Provider<NominatimService>(

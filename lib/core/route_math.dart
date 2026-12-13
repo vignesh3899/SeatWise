@@ -26,6 +26,20 @@ class PolylineHit {
   final GeoCoord point;
 }
 
+/// Where a point falls relative to one route segment (planar approximation).
+class SegmentProjection {
+  const SegmentProjection({required this.distanceMeters, required this.cross});
+
+  /// Distance from the point to the closest point ON the segment (not the
+  /// infinite line through it).
+  final double distanceMeters;
+
+  /// Cross product of the segment direction and the vector to the point.
+  /// Positive = the point is to the LEFT of the direction of travel,
+  /// negative = RIGHT, zero = on the line.
+  final double cross;
+}
+
 /// Pure polyline geometry used by the corridor queries, live-journey tracker
 /// and route analysis. Everything works at route scale (planar approximation
 /// per segment), which is accurate to well under a metre per kilometre.
@@ -108,6 +122,25 @@ class RouteMath {
       alongMeters: cum[bestIndex] + segLen * bestT,
       offMeters: Geo.distanceMeters(p, projected),
       point: projected,
+    );
+  }
+
+  /// Distance from [p] to the segment `a`-`b` plus which side of it [p] is on.
+  /// Unlike a great-circle cross-track distance this never measures to the
+  /// extension of the segment, so a point far ahead of the segment is far away.
+  static SegmentProjection projectOnSegment(GeoCoord p, GeoCoord a, GeoCoord b) {
+    final cosLat = math.cos(a.lat * math.pi / 180.0);
+    final px = (p.lng - a.lng) * cosLat * _metersPerDegLng;
+    final py = (p.lat - a.lat) * _metersPerDegLat;
+    final bx = (b.lng - a.lng) * cosLat * _metersPerDegLng;
+    final by = (b.lat - a.lat) * _metersPerDegLat;
+    final len2 = bx * bx + by * by;
+    final t = len2 == 0 ? 0.0 : ((px * bx + py * by) / len2).clamp(0.0, 1.0);
+    final dx = px - bx * t;
+    final dy = py - by * t;
+    return SegmentProjection(
+      distanceMeters: math.sqrt(dx * dx + dy * dy),
+      cross: bx * py - by * px,
     );
   }
 

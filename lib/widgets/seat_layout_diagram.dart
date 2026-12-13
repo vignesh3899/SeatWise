@@ -46,10 +46,13 @@ class SeatLayoutDiagram extends StatelessWidget {
       builder: (context, constraints) {
         const aisle = 28.0;
         const gap = 4.0;
-        final cell =
-            ((constraints.maxWidth - aisle - gap * 2 * layout.columns) /
-                    layout.columns)
-                .clamp(28.0, 48.0);
+        // The widest row (a back bench has one extra seat) sets the cell size.
+        final widest = rows.values.fold<int>(
+          layout.columns,
+          (m, r) => r.length > m ? r.length : m,
+        );
+        final cell = ((constraints.maxWidth - aisle - gap * 2 * widest) / widest)
+            .clamp(26.0, 48.0);
 
         Widget seatCell(Seat seat) {
           final score = scores[seat.label] ?? 0;
@@ -112,15 +115,20 @@ class SeatLayoutDiagram extends StatelessWidget {
             for (final row in rows.values)
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final seat in row
-                      .where((s) => s.columnFromLeft < layout.leftColumns))
-                    seatCell(seat),
-                  const SizedBox(width: aisle),
-                  for (final seat in row
-                      .where((s) => s.columnFromLeft >= layout.leftColumns))
-                    seatCell(seat),
-                ],
+                children: row.length > layout.columns
+                    // Back bench: one unbroken row with no aisle gap.
+                    ? [for (final seat in row) seatCell(seat)]
+                    : [
+                        for (final seat in row.where(
+                          (s) => s.columnFromLeft < layout.leftColumns,
+                        ))
+                          seatCell(seat),
+                        const SizedBox(width: aisle),
+                        for (final seat in row.where(
+                          (s) => s.columnFromLeft >= layout.leftColumns,
+                        ))
+                          seatCell(seat),
+                      ],
               ),
             const SizedBox(height: 6),
             Text('REAR', style: theme.textTheme.labelSmall),

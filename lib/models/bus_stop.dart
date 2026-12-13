@@ -64,6 +64,9 @@ class StopCrowdEstimate extends Equatable {
 
   bool get hasData => level != null;
 
+  /// Some reports exist but too few (or too old) to call a level.
+  bool get needsMoreReports => level == null && reportCount > 0;
+
   @override
   List<Object?> get props => [stopId, level, reportCount, lastUpdated];
 }

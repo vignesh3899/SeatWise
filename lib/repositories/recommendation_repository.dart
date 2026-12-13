@@ -2,6 +2,7 @@ import 'package:cloud_functions/cloud_functions.dart' as cf;
 
 import '../config/env.dart';
 import '../core/constants.dart';
+import '../core/route_math.dart';
 import '../core/exceptions.dart';
 import '../core/failure.dart';
 import '../core/result.dart';
@@ -16,12 +17,16 @@ import '../services/connectivity_service.dart';
 import '../services/openroute_service.dart';
 import '../services/openweather_service.dart';
 import '../services/overpass_service.dart';
+import '../utils/background.dart';
 import '../utils/logger.dart';
 
 /// The route plus the recommendation computed for it. The map and timeline
 /// screens need the polyline, which is not part of [SeatRecommendation].
 class RecommendationBundle {
-  const RecommendationBundle({required this.route, required this.recommendation});
+  const RecommendationBundle({
+    required this.route,
+    required this.recommendation,
+  });
 
   final RouteData route;
   final SeatRecommendation recommendation;
@@ -86,12 +91,14 @@ class RecommendationRepository {
         destination: request.destination,
       );
     } on ApiException catch (e) {
-      return ResultFailure(ApiFailure(
-        e.statusCode == 401
-            ? 'OpenRouteService rejected the API key. Check your .env.'
-            : 'Could not fetch a route: ${e.message}',
-        statusCode: e.statusCode,
-      ));
+      return ResultFailure(
+        ApiFailure(
+          e.statusCode == 401
+              ? 'OpenRouteService rejected the API key. Check your .env.'
+              : 'Could not fetch a route: ${e.message}',
+          statusCode: e.statusCode,
+        ),
+      );
     } catch (e) {
       return ResultFailure(UnexpectedFailure('Routing failed: $e'));
     }
@@ -99,27 +106,31 @@ class RecommendationRepository {
     if (Env.useCloudEngine) {
       final cloud = await _tryCloud(request);
       if (cloud != null) {
-        return Success(RecommendationBundle(route: route, recommendation: cloud));
+        return Success(
+          RecommendationBundle(route: route, recommendation: cloud),
+        );
       }
       Log.d('Cloud engine unavailable; falling back to on-device engine.');
     }
 
-    // 2. Gather context (fail soft).
-    final segments = _sampler.sample(route);
-    final weather = await _fetchWeather(route);
-    final attractions = await _fetchAttractions(route);
+    // 2. Gather context (fail soft). Weather and attractions are independent,
+    // so they are fetched at the same time instead of one after the other.
+    final context = await Future.wait<Object>([
+      _fetchWeather(route, request.departure),
+      _fetchAttractions(route),
+    ]);
+    final weather = context[0] as List<WeatherPoint>;
+    final attractions = context[1] as List<Attraction>;
 
-    // 3. Run the deterministic engine.
-    final recommendation = _engine.recommend(
-      RecommendationInput(
-        segments: segments,
-        departure: request.departure,
-        weatherSamples: weather,
-        attractions: attractions,
-        distanceMeters: route.distanceMeters,
-        durationSeconds: route.durationSeconds,
-        preferShade: request.preferShade,
-      ),
+    // 3. Run the deterministic engine (on a background isolate).
+    final recommendation = await runRecommendation(
+      sampler: _sampler,
+      engine: _engine,
+      route: route,
+      departure: request.departure,
+      weather: weather,
+      attractions: attractions,
+      preferShade: request.preferShade,
     );
 
     return Success(
@@ -127,14 +138,43 @@ class RecommendationRepository {
     );
   }
 
-  Future<List<WeatherPoint>> _fetchWeather(RouteData route) async {
-    try {
-      final points = _samplePoints(route.polyline, 4);
-      return await _weatherService.getWeatherForPoints(points);
-    } catch (e) {
-      Log.d('Weather lookup failed (continuing without it): $e');
-      return const [];
-    }
+  /// Weather for the moment the bus reaches 4 points spread by DISTANCE: a live
+  /// reading soon, the forecast later, nothing (never a guess) beyond the
+  /// forecast horizon. Each point fails soft on its own.
+  Future<List<WeatherPoint>> _fetchWeather(
+    RouteData route,
+    DateTime departure,
+  ) async {
+    final cum = RouteMath.cumulativeDistances(route.polyline);
+    if (route.polyline.length < 2 || cum.last <= 0) return const [];
+    final total = cum.last;
+    final now = DateTime.now();
+    const count = 4;
+
+    final results = await Future.wait([
+      for (var i = 0; i < count; i++)
+        () async {
+          final fraction = i / (count - 1);
+          final point =
+              RouteMath.pointAtDistance(route.polyline, cum, total * fraction);
+          final arrival = departure.add(
+            Duration(
+              milliseconds: (route.durationSeconds * fraction * 1000).round(),
+            ),
+          );
+          try {
+            return await _weatherService.getWeatherFor(
+              point,
+              arrival,
+              now: now,
+            );
+          } catch (e) {
+            Log.d('Weather lookup failed for a point (skipping it): $e');
+            return null;
+          }
+        }(),
+    ]);
+    return results.whereType<WeatherPoint>().toList();
   }
 
   Future<List<Attraction>> _fetchAttractions(RouteData route) async {
@@ -153,16 +193,6 @@ class RecommendationRepository {
   }
 
   /// Evenly spaced sample coordinates along a polyline (including both ends).
-  List<GeoCoord> _samplePoints(List<GeoCoord> polyline, int count) {
-    if (polyline.length <= count) return polyline;
-    final result = <GeoCoord>[];
-    for (var i = 0; i < count; i++) {
-      final idx = ((polyline.length - 1) * i / (count - 1)).round();
-      result.add(polyline[idx]);
-    }
-    return result;
-  }
-
   Future<SeatRecommendation?> _tryCloud(RecommendationRequest request) async {
     try {
       final functions = _functions ?? cf.FirebaseFunctions.instance;

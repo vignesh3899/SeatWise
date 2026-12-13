@@ -4,11 +4,12 @@ import '../core/exceptions.dart';
 import '../core/failure.dart';
 import '../core/result.dart';
 import '../models/coverage.dart';
-import '../models/emergency_facility.dart';
+import '../repositories/emergency_repository.dart';
 import '../models/route_context.dart';
 import '../models/route_profile.dart';
 import '../repositories/crowd_repository.dart';
 import '../repositories/safety_repository.dart';
+import '../utils/background.dart';
 import 'feature_providers.dart';
 import 'providers.dart';
 
@@ -46,18 +47,18 @@ final resolvedRouteProvider = FutureProvider.autoDispose
 final routeProfileProvider = FutureProvider.autoDispose
     .family<RouteProfile, RouteContext>((ref, route) async {
   final resolved = await ref.watch(resolvedRouteProvider(route).future);
-  return ref.watch(routeAnalyzerProvider).analyze(
-        polyline: resolved.polyline,
-        distanceMeters: resolved.distanceMeters,
-        durationSeconds: resolved.durationSeconds,
-        departure: resolved.departure,
-        weather: resolved.recommendation.weatherSamples,
-      );
+  return analyzeRoute(
+    polyline: resolved.polyline,
+    distanceMeters: resolved.distanceMeters,
+    durationSeconds: resolved.durationSeconds,
+    departure: resolved.departure,
+    weather: resolved.recommendation.weatherSamples,
+  );
 });
 
 /// Feature 1: hospitals, police and 24/7 facilities near the route.
 final emergencyFacilitiesProvider = FutureProvider.autoDispose
-    .family<List<EmergencyFacility>, RouteContext>((ref, route) async {
+    .family<EmergencyReport, RouteContext>((ref, route) async {
   final resolved = await ref.watch(resolvedRouteProvider(route).future);
   return _unwrap(
     await ref.watch(emergencyRepositoryProvider).findAlongRoute(resolved),

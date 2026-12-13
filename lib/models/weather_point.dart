@@ -1,5 +1,8 @@
 import 'package:equatable/equatable.dart';
 
+/// Where a weather reading comes from.
+enum WeatherSource { current, forecast }
+
 /// Weather sampled at a point along the route.
 class WeatherPoint extends Equatable {
   const WeatherPoint({
@@ -9,6 +12,8 @@ class WeatherPoint extends Equatable {
     required this.description,
     required this.icon,
     this.rainMmPerHour = 0,
+    this.source = WeatherSource.current,
+    this.forecastAt,
   });
 
   final double temperatureC;
@@ -21,6 +26,12 @@ class WeatherPoint extends Equatable {
   final String description;
   final String icon;
   final double rainMmPerHour;
+
+  /// Whether this is a live observation or a forecast for a future time.
+  final WeatherSource source;
+
+  /// For forecasts: the instant (UTC) the forecast slot refers to.
+  final DateTime? forecastAt;
 
   /// 0..1 sky clearness; drives how strongly the sun-side scoring applies.
   double get clearness => (1.0 - (cloudPercent / 100.0)).clamp(0.0, 1.0);
@@ -53,6 +64,8 @@ class WeatherPoint extends Equatable {
         'description': description,
         'icon': icon,
         'rainMmPerHour': rainMmPerHour,
+        'source': source.name,
+        'forecastAt': forecastAt?.toUtc().toIso8601String(),
       };
 
   factory WeatherPoint.fromJson(Map<String, dynamic> json) => WeatherPoint(
@@ -62,9 +75,23 @@ class WeatherPoint extends Equatable {
         description: json['description'] as String? ?? '',
         icon: json['icon'] as String? ?? '01d',
         rainMmPerHour: (json['rainMmPerHour'] as num?)?.toDouble() ?? 0,
+        source: WeatherSource.values.firstWhere(
+          (s) => s.name == json['source'],
+          orElse: () => WeatherSource.current,
+        ),
+        forecastAt: DateTime.tryParse('${json['forecastAt'] ?? ''}'),
       );
 
   @override
   List<Object?> get props =>
-      [temperatureC, cloudPercent, condition, description, icon, rainMmPerHour];
+      [
+        temperatureC,
+        cloudPercent,
+        condition,
+        description,
+        icon,
+        rainMmPerHour,
+        source,
+        forecastAt,
+      ];
 }

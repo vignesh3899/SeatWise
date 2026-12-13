@@ -53,7 +53,7 @@ class JourneyPlannerScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (!Env.hasRoutingKey)
+          if (!Env.routingAvailable)
             Card(
               color: theme.colorScheme.errorContainer,
               child: Padding(

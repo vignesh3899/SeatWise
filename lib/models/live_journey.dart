@@ -2,6 +2,21 @@ import 'package:equatable/equatable.dart';
 
 import 'geo_coord.dart';
 
+/// What an ETA is based on, so the UI can say how trustworthy it is.
+enum EtaBasis {
+  /// Only the route's typical driving time (no GPS speed yet).
+  planned('Typical drive time'),
+
+  /// Blend of planned time and the current GPS speed.
+  recentSpeed('Planned time and current speed'),
+
+  /// Average pace over the journey so far (includes stops).
+  journeyPace('Your pace so far');
+
+  const EtaBasis(this.label);
+  final String label;
+}
+
 /// A snapshot of progress along the planned route.
 class JourneyProgress extends Equatable {
   const JourneyProgress({
@@ -15,6 +30,7 @@ class JourneyProgress extends Equatable {
     required this.remainingDuration,
     required this.hasArrived,
     this.speedMetersPerSecond,
+    this.etaBasis = EtaBasis.planned,
   });
 
   final GeoCoord position;
@@ -29,6 +45,9 @@ class JourneyProgress extends Equatable {
 
   /// Smoothed speed in m/s, or null before enough movement was seen.
   final double? speedMetersPerSecond;
+
+  /// What [estimatedArrival] is based on. Never traffic-aware.
+  final EtaBasis etaBasis;
 
   double get remainingMeters =>
       (totalMeters - distanceAlongMeters).clamp(0.0, totalMeters);

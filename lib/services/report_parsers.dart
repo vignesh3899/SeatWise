@@ -1,3 +1,4 @@
+import '../core/constants.dart';
 import '../core/route_math.dart';
 import '../models/bus_stop.dart';
 import '../models/data_source.dart';
@@ -33,6 +34,9 @@ class ReportParsers {
 
     final severity = AlertSeverity.values.asNameMap()[data['severity']] ??
         AlertSeverity.medium;
+    // Reports flagged by several travellers are hidden.
+    final flags = data['flagCount'];
+    if (flags is num && flags >= AppConstants.reportHideFlagCount) return null;
     final note = data['note'];
     final text = note is String ? note.trim() : '';
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older: automatic cloud backup. Keep personal data on this
+     device only: SharedPreferences hold the trusted contacts (names and phone
+     numbers), seat preferences and the in-progress journey. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="FlutterSharedPreferences.xml"/>
+</full-backup-content>

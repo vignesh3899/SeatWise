@@ -12,10 +12,16 @@ class CrowdEstimator {
   const CrowdEstimator({
     this.window = AppConstants.crowdReportWindow,
     this.halfLifeMinutes = AppConstants.crowdHalfLifeMinutes,
+    this.minReports = AppConstants.crowdMinIndependentReports,
   });
 
   final Duration window;
   final double halfLifeMinutes;
+
+  /// A level is shown only when at least this many INDEPENDENT reports exist.
+  /// Each report document comes from a different traveller (the server allows
+  /// one per user per stop), so the count is a count of people.
+  final int minReports;
 
   StopCrowdEstimate estimate(
     String stopId,
@@ -45,6 +51,14 @@ class CrowdEstimator {
 
     if (count == 0 || weightSum <= 0) {
       return StopCrowdEstimate(stopId: stopId);
+    }
+    if (count < minReports) {
+      // Not enough independent reports to call a level. Say how many exist.
+      return StopCrowdEstimate(
+        stopId: stopId,
+        reportCount: count,
+        lastUpdated: latest,
+      );
     }
 
     final mean = valueSum / weightSum;

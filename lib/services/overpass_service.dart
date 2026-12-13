@@ -113,7 +113,7 @@ out center 200;
           name: name,
           location: coord,
           category: _categoryOf(tags),
-          rating: _ratingOf(tags),
+          prominence: _prominenceOf(tags),
         ),
       );
     }
@@ -135,7 +135,7 @@ out center 200;
   nwr["amenity"~"^(hospital|police)\$"]($around);
   nwr["amenity"~"^(clinic|pharmacy|fuel|restaurant|cafe|fast_food)\$"]["opening_hours"="24/7"]($around);
 );
-out center 600;
+out meta center 600;
 ''';
     return OverpassParsers.facilities(await _elements(query), corridor);
   }
@@ -196,9 +196,10 @@ out meta center 300;
     return 'attraction';
   }
 
-  /// Heuristic 0..5 "importance" rating from OSM metadata. Named landmarks with
-  /// a Wikidata/Wikipedia link or higher-tier category score higher.
-  double _ratingOf(Map<String, dynamic> tags) {
+  /// Heuristic 0..5 prominence score from OSM metadata (not a review rating).
+  /// Named landmarks with a Wikidata/Wikipedia link or a higher-tier category
+  /// score higher.
+  double _prominenceOf(Map<String, dynamic> tags) {
     var score = 2.5;
     if (tags['wikidata'] != null || tags['wikipedia'] != null) score += 1.2;
     final category = _categoryOf(tags);

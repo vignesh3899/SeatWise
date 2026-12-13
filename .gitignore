@@ -1,6 +1,10 @@
 # Environment / secrets
 .env
 functions/.env
+functions/.secret.local
+functions/lib-test/
+# Local debug-only API keys (passed with --dart-define-from-file, never bundled)
+config/dev_keys.json
 **/google-services.json
 **/GoogleService-Info.plist
 # NOTE: lib/firebase_options.dart is intentionally committed as a placeholder so
@@ -30,4 +34,11 @@ npm-debug.log
 !.vscode/launch.json
 !.vscode/settings.json
 .DS_Store
+.VSCodeCounter/firestore-tests/node_modules/
+functions/lib-test/
+
+# Local editor statistics
+.VSCodeCounter/
+
+# Local editor statistics
 .VSCodeCounter/

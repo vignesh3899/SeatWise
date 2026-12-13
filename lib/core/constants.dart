@@ -64,6 +64,9 @@ class AppConstants {
   static const double weightScenic = 0.35; // attractions + view
   static const double weightWeather = 0.20; // weather-driven comfort
 
+  /// Attractions closer than this to the route centre line have no clear side.
+  static const double sideAmbiguityMeters = 30.0;
+
   /// Minimum score gap (0..100) below which the two sides are called a tie.
   static const double tieThreshold = 4.0;
 
@@ -87,6 +90,15 @@ class AppConstants {
   /// Weather responses are cached this long.
   static const Duration weatherCacheTtl = Duration(minutes: 10);
 
+  /// Community-report reads are reused this long.
+  static const Duration reportReadCacheTtl = Duration(seconds: 60);
+
+  /// Planned routes are cached this long (same trip = no new routing call).
+  static const Duration routeCacheTtl = Duration(minutes: 15);
+
+  /// Forecast responses are cached this long.
+  static const Duration forecastCacheTtl = Duration(minutes: 30);
+
   /// Cell-tower counts are cached this long (database changes slowly).
   static const Duration coverageCacheTtl = Duration(hours: 24);
 
@@ -103,6 +115,12 @@ class AppConstants {
 
   /// A traveller may only report a road issue when this close to the route.
   static const double reportMaxRouteDistanceMeters = 3000;
+
+  /// Independent travellers needed before a stop shows a crowd level.
+  static const int crowdMinIndependentReports = 2;
+
+  /// A community report flagged by this many people is hidden.
+  static const int reportHideFlagCount = 3;
 
   /// Road/safety reports older than this are hidden.
   static const Duration alertReportWindow = Duration(hours: 6);

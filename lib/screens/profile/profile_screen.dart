@@ -6,6 +6,7 @@ import '../../providers/providers.dart';
 import '../../providers/theme_controller.dart';
 import '../toolkit/seat_preferences_screen.dart';
 import '../toolkit/trusted_contacts_screen.dart';
+import 'delete_account_dialog.dart';
 
 /// Profile and settings: user identity, shade preference, theme (dark mode) and
 /// sign out.
@@ -130,6 +131,18 @@ class ProfileScreen extends ConsumerWidget {
             onPressed: () => ref.read(authControllerProvider.notifier).signOut(),
             icon: const Icon(Icons.logout),
             label: const Text('Sign out'),
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            onPressed: () => showDeleteAccountDialog(context),
+            icon: Icon(
+              Icons.delete_forever_outlined,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            label: Text(
+              'Delete account and data',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ),
         ],
       ),

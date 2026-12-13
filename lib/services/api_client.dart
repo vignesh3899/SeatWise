@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/constants.dart';
 import '../core/exceptions.dart';
+import '../utils/background.dart';
 
 /// Thin wrapper around `package:http` that centralises timeouts, the required
 /// User-Agent header for OSM services, and consistent error translation into
@@ -111,9 +112,12 @@ class ApiClient {
 
       if (response.body.isEmpty) return <String, dynamic>{};
       try {
-        return jsonDecode(response.body);
+        return await decodeJson(response.body);
       } on FormatException catch (e) {
         throw ParseException('Invalid JSON response: ${e.message}');
+      } catch (e) {
+        // Errors rethrown from the background decoder.
+        throw ParseException('Invalid JSON response.');
       }
     }
   }
