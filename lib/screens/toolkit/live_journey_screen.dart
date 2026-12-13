@@ -17,9 +17,16 @@ import 'trusted_contacts_screen.dart';
 /// Feature 8: GPS journey tracking with route progress, ETA, arrival
 /// notifications and a manual progress message to trusted contacts.
 class LiveJourneyScreen extends ConsumerWidget {
-  const LiveJourneyScreen({super.key, required this.route});
+  const LiveJourneyScreen({
+    super.key,
+    required this.route,
+    this.autoStart = false,
+  });
 
   final RouteContext route;
+
+  /// Start tracking as soon as the route is ready (used by "Resume").
+  final bool autoStart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,19 +38,40 @@ class LiveJourneyScreen extends ConsumerWidget {
         value: resolved,
         loadingMessage: 'Loading your route…',
         onRetry: () => ref.invalidate(resolvedRouteProvider(route)),
-        builder: (r) => _Body(route: r),
+        builder: (r) => _Body(route: r, autoStart: autoStart),
       ),
     );
   }
 }
 
-class _Body extends ConsumerWidget {
-  const _Body({required this.route});
+class _Body extends ConsumerStatefulWidget {
+  const _Body({required this.route, required this.autoStart});
 
   final RouteContext route;
+  final bool autoStart;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Body> createState() => _BodyState();
+}
+
+class _BodyState extends ConsumerState<_Body> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoStart) {
+      Future.microtask(() {
+        if (!mounted) return;
+        final live = ref.read(liveJourneyControllerProvider);
+        if (!live.isActive) {
+          ref.read(liveJourneyControllerProvider.notifier).start(widget.route);
+        }
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final route = widget.route;
     final live = ref.watch(liveJourneyControllerProvider);
     final controller = ref.read(liveJourneyControllerProvider.notifier);
     final state = live.route == route ? live : const LiveJourneyState();
@@ -105,6 +133,17 @@ class _Body extends ConsumerWidget {
             ),
           LiveStatus.tracking || LiveStatus.arrived => _Progress(state: state),
         },
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.battery_saver_outlined),
+          title: const Text('Battery saver'),
+          subtitle: const Text(
+            'Less frequent, coarser GPS. Progress updates a little slower but '
+            'uses less battery on long trips.',
+          ),
+          value: live.batterySaver,
+          onChanged: controller.setBatterySaver,
+        ),
         if (active) ...[
           const SizedBox(height: 16),
           const _ShareActions(),
@@ -290,8 +329,9 @@ class _Progress extends StatelessWidget {
                         value: Formatters.time(p.estimatedArrival),
                         caption: p.hasArrived
                             ? null
-                            : '${Formatters.duration(p.remainingDuration)} left '
-                                '· estimate',
+                            : '${Formatters.duration(p.remainingDuration)} left · '
+                                'estimate, not traffic-aware\n'
+                                'Based on: ${p.etaBasis.label}',
                       ),
                     ),
                     Expanded(

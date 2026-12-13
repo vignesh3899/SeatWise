@@ -169,13 +169,13 @@ class _NightBanner extends StatelessWidget {
   }
 }
 
-class _AlertCard extends StatelessWidget {
+class _AlertCard extends ConsumerWidget {
   const _AlertCard({required this.alert});
 
   final RouteAlert alert;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final color = SafetyAlertsScreen.severityColor(context, alert.severity);
 
@@ -225,6 +225,27 @@ class _AlertCard extends StatelessWidget {
               sourceLabel: alert.source.label,
               updated: alert.isCommunityReport ? alert.reportedAt : null,
             ),
+            if (alert.isCommunityReport)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final error =
+                        await ref.read(reportActionsProvider).flagAlert(alert);
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          error ??
+                              'Thanks. Reports flagged by several people are hidden.',
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.flag_outlined, size: 18),
+                  label: const Text('Report as wrong'),
+                ),
+              ),
           ],
         ),
       ),

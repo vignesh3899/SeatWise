@@ -9,7 +9,7 @@ class Attraction extends Equatable {
     required this.name,
     required this.location,
     required this.category,
-    this.rating,
+    this.prominence,
     this.side = SeatSide.either,
     this.distanceFromRouteMeters = 0,
   });
@@ -20,8 +20,9 @@ class Attraction extends Equatable {
   /// OSM tag value, e.g. `viewpoint`, `attraction`, `castle`, `beach`.
   final String category;
 
-  /// 0..5 heuristic score derived from OSM tags (importance, wikidata, etc.).
-  final double? rating;
+  /// 0..5 prominence score derived from OSM tags (Wikidata/Wikipedia link,
+  /// category). It measures how notable a place is, NOT visitor reviews.
+  final double? prominence;
 
   /// Which side of travel this attraction falls on (filled by the engine).
   final SeatSide side;
@@ -33,7 +34,7 @@ class Attraction extends Equatable {
         name: name,
         location: location,
         category: category,
-        rating: rating,
+        prominence: prominence,
         side: side ?? this.side,
         distanceFromRouteMeters:
             distanceFromRouteMeters ?? this.distanceFromRouteMeters,
@@ -43,7 +44,7 @@ class Attraction extends Equatable {
         'name': name,
         'location': location.toJson(),
         'category': category,
-        'rating': rating,
+        'prominence': prominence,
         'side': side.name,
         'distanceFromRouteMeters': distanceFromRouteMeters,
       };
@@ -52,7 +53,9 @@ class Attraction extends Equatable {
         name: json['name'] as String,
         location: GeoCoord.fromJson(json['location'] as Map<String, dynamic>),
         category: json['category'] as String,
-        rating: (json['rating'] as num?)?.toDouble(),
+        // Journeys saved before v2.1 stored this as `rating`.
+        prominence:
+            ((json['prominence'] ?? json['rating']) as num?)?.toDouble(),
         side: SeatSide.values.firstWhere(
           (s) => s.name == json['side'],
           orElse: () => SeatSide.either,
@@ -63,5 +66,5 @@ class Attraction extends Equatable {
 
   @override
   List<Object?> get props =>
-      [name, location, category, rating, side, distanceFromRouteMeters];
+      [name, location, category, prominence, side, distanceFromRouteMeters];
 }

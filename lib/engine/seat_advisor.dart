@@ -107,9 +107,12 @@ class SeatAdvisor {
         'The trip is mostly after dark, so the sunny side does not matter.',
       );
     }
-    final onMySide = seat.side == SeatSide.left
-        ? profile.leftSunShare
-        : profile.rightSunShare;
+    // A seat in the middle of a back bench belongs to neither side.
+    final onMySide = switch (seat.side) {
+      SeatSide.left => profile.leftSunShare,
+      SeatSide.right => profile.rightSunShare,
+      SeatSide.either => 0.5,
+    };
     final strength = (profile.sunStrength / 0.3).clamp(0.0, 1.0);
     var score = 0.5 + (0.5 - onMySide) * strength;
     // Aisle seats are partly shaded by the window seat and curtains.
@@ -133,9 +136,11 @@ class SeatAdvisor {
     if (rec == null) {
       return const _Part('Scenery', 0.5, 'No scenery data for this route.');
     }
-    final sideScore = (seat.side == SeatSide.left
-            ? rec.leftScores.scenic
-            : rec.rightScores.scenic) /
+    final sideScore = switch (seat.side) {
+          SeatSide.left => rec.leftScores.scenic,
+          SeatSide.right => rec.rightScores.scenic,
+          SeatSide.either => 50.0,
+        } /
         100.0;
     final score = 0.5 + (sideScore - 0.5) * (seat.isWindow ? 1.0 : 0.5);
     final side = seat.side.label.toLowerCase();

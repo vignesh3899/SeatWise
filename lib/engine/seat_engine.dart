@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import '../core/constants.dart';
-import '../core/geo.dart';
+import '../core/route_math.dart';
 import '../models/attraction.dart';
 import '../models/route_segment.dart';
 import '../models/seat_recommendation.dart';
@@ -115,7 +115,7 @@ class SeatEngine {
       ).clamp(0.0, 1.0);
 
       final value =
-          (attraction.rating ?? 2.5) *
+          (attraction.prominence ?? 2.5) *
           (0.4 + 0.6 * proximity);
 
       if (attraction.side == SeatSide.left) {
@@ -340,58 +340,44 @@ class SeatEngine {
     final result = <Attraction>[];
 
     for (final attraction in attractions) {
-      RouteSegment? nearest;
-      var nearestDistance = double.infinity;
+      var bestDistance = double.infinity;
+      var bestCross = 0.0;
 
+      // Distance to the nearest point ON a segment (not its infinite
+      // extension), so a place far ahead of a segment is not mistaken for
+      // one beside it.
       for (final seg in segments) {
-        final distance =
-            Geo.crossTrackDistanceMeters(
+        final p = RouteMath.projectOnSegment(
+          attraction.location,
           seg.start,
           seg.end,
-          attraction.location,
         );
-
-        if (distance < nearestDistance) {
-          nearestDistance = distance;
-          nearest = seg;
+        if (p.distanceMeters < bestDistance) {
+          bestDistance = p.distanceMeters;
+          bestCross = p.cross;
         }
       }
 
-      if (nearest == null) {
-        continue;
-      }
+      if (bestDistance == double.infinity) continue;
 
-      final bearingToAttraction =
-          Geo.bearingDegrees(
-        nearest.midpoint,
-        attraction.location,
-      );
-
-      final sideSign =
-          Geo.sideOfHeading(
-        nearest.headingDegrees,
-        bearingToAttraction,
-      );
-
-      final side = sideSign > 0
-          ? SeatSide.right
-          : sideSign < 0
+      // Within a few metres of the centre line the side is ambiguous.
+      final side = bestDistance < AppConstants.sideAmbiguityMeters
+          ? SeatSide.either
+          : bestCross > 0
               ? SeatSide.left
-              : SeatSide.either;
+              : bestCross < 0
+                  ? SeatSide.right
+                  : SeatSide.either;
 
       result.add(
-        attraction.copyWith(
-          side: side,
-          distanceFromRouteMeters:
-              nearestDistance,
-        ),
+        attraction.copyWith(side: side, distanceFromRouteMeters: bestDistance),
       );
     }
 
     result.sort(
       (a, b) =>
-          (b.rating ?? 0)
-              .compareTo(a.rating ?? 0),
+          (b.prominence ?? 0)
+              .compareTo(a.prominence ?? 0),
     );
 
     return result
@@ -603,7 +589,8 @@ class SeatEngine {
 
     reasons.add(
       'Estimated travel time is '
-      '${Formatters.duration(Duration(seconds: input.durationSeconds.round()))}, '
+      '${Formatters.duration(Duration(seconds: input.durationSeconds.round()))} '
+      '(typical driving time, not live traffic). '
       'Crowds are typically ${_crowdLabel(crowd).toLowerCase()} at this time '
       'of day (a rough rule of thumb, not live data).',
     );

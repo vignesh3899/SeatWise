@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants.dart';
 import '../core/geo.dart';
-import '../core/route_math.dart';
 import '../models/bus_stop.dart';
 import '../models/geo_coord.dart';
 import '../models/app_user.dart';
@@ -11,6 +10,7 @@ import '../models/route_context.dart';
 import '../repositories/crowd_repository.dart';
 import '../repositories/safety_repository.dart';
 import '../services/location_service.dart';
+import '../utils/background.dart';
 import 'feature_providers.dart';
 import 'providers.dart';
 import 'route_insights_providers.dart';
@@ -53,7 +53,7 @@ class ReportActions {
     if (here.error != null) return here.error;
 
     final resolved = await _resolveRoute(route);
-    final corridor = RouteCorridor.fromPolyline(resolved.polyline);
+    final corridor = await buildCorridor(resolved.polyline);
     final off = corridor.locate(here.coord!).offMeters;
     if (off > AppConstants.reportMaxRouteDistanceMeters) {
       return 'You can only report issues near your route. You are about '
@@ -61,12 +61,18 @@ class ReportActions {
     }
 
     final result = await _safety.submitReport(
-      userId: user.uid,
       type: type,
       severity: severity,
       location: here.coord!,
       note: note,
     );
+    return result.when(onSuccess: (_) => null, onFailure: (f) => f.message);
+  }
+
+  /// Flags a community alert as wrong. Returns an error message or null.
+  Future<String?> flagAlert(RouteAlert alert) async {
+    if (_currentUser() == null) return 'Please sign in to flag a report.';
+    final result = await _safety.flagReport(alert.id);
     return result.when(onSuccess: (_) => null, onFailure: (f) => f.message);
   }
 
@@ -87,7 +93,6 @@ class ReportActions {
     }
 
     final result = await _crowd.submitReport(
-      userId: user.uid,
       stop: stop,
       level: level,
     );

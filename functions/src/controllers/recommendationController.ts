@@ -10,9 +10,9 @@ import {
   WeatherPoint,
 } from '../models/types';
 import {getRoute} from '../services/openRouteService';
-import {weatherForPoints} from '../services/openWeatherService';
+import {weatherFor} from '../services/openWeatherService';
 import {findAttractions} from '../services/overpassService';
-import {boundingBox, sampleRoute, samplePoints} from '../utils/route';
+import {boundingBox, pointsByDistance, sampleRoute} from '../utils/route';
 
 /**
  * Validates the request, runs the full pipeline (route → weather + attractions
@@ -35,16 +35,28 @@ export async function handleRecommend(
   const route = await getRoute(keys.ors, request.origin, request.destination);
   const segments = sampleRoute(route);
 
+  // Weather for the moment the bus reaches each of 4 points spread by distance:
+  // a live reading soon, the 3-hourly forecast later, nothing (never a guess)
+  // beyond the forecast horizon. Each point fails soft on its own.
+  const departure = new Date(request.departureIso);
+  const now = new Date();
   let weather: WeatherPoint[] = [];
   if (keys.weather) {
-    try {
-      weather = await weatherForPoints(
-        keys.weather,
-        samplePoints(route.polyline, 4)
-      );
-    } catch (e) {
-      logger.warn('Weather lookup failed; continuing without it.', e);
-    }
+    const points = pointsByDistance(route.polyline, 4);
+    const results = await Promise.all(
+      points.map(async ({point, fraction}) => {
+        const arrival = new Date(
+          departure.getTime() + route.durationSeconds * fraction * 1000
+        );
+        try {
+          return await weatherFor(keys.weather, point, arrival, now);
+        } catch (e) {
+          logger.warn('Weather lookup failed for a point; skipping it.', e);
+          return null;
+        }
+      })
+    );
+    weather = results.filter((w): w is WeatherPoint => w !== null);
   }
 
   let attractions: Attraction[] = [];
@@ -56,7 +68,7 @@ export async function handleRecommend(
 
   return recommend({
     segments,
-    departure: new Date(request.departureIso),
+    departure,
     weatherSamples: weather,
     attractions,
     distanceMeters: route.distanceMeters,

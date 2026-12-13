@@ -13,6 +13,7 @@ import '../history/history_screen.dart';
 import '../planner/journey_planner_screen.dart';
 import '../profile/profile_screen.dart';
 import '../recommendation/recommendation_screen.dart';
+import '../../widgets/status_banners.dart';
 
 /// The signed-in shell: a bottom navigation bar over Home, History and Profile.
 class HomeShell extends ConsumerStatefulWidget {
@@ -30,7 +31,13 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _index, children: _tabs),
+      body: Column(
+        children: [
+          const OfflineBanner(),
+          const ResumeJourneyBanner(),
+          Expanded(child: IndexedStack(index: _index, children: _tabs)),
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
@@ -77,7 +84,7 @@ class _HomeTab extends ConsumerWidget {
       appBar: AppBar(
         title: const Text(AppConstants.appName),
         actions: [
-          if (!Env.hasRoutingKey || !Env.hasWeatherKey)
+          if (!Env.routingAvailable || !Env.weatherAvailable)
             IconButton(
               tooltip: 'API keys missing',
               onPressed: () => _showKeyWarning(context),
@@ -187,8 +194,9 @@ class _HomeTab extends ConsumerWidget {
       builder: (_) => AlertDialog(
         title: const Text('API keys missing'),
         content: const Text(
-          'Add your OpenRouteService and OpenWeather keys to the .env file to '
-          'enable live routing and weather. See the README for setup steps.',
+          'Routing and weather are not configured. For local debugging pass '
+          'your keys with --dart-define-from-file=config/dev_keys.json. For '
+          'release builds deploy the Cloud Functions proxy. See the README.',
         ),
         actions: [
           TextButton(

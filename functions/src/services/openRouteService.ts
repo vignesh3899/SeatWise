@@ -1,16 +1,28 @@
 import {ENGINE, GeoCoord, RouteData} from '../models/types';
 
-const ORS_BASE = 'https://api.heigit.org/openrouteservice/v2/directions/';
+/** Base URL WITHOUT the `/v2/directions` suffix (it is added once, below). */
+export const ORS_BASE = 'https://api.heigit.org/openrouteservice';
+
+const ALLOWED_PROFILES = new Set(['driving-car']);
+
+/** Builds the Directions GeoJSON URL. Exported so a test can pin it down. */
+export function buildOrsUrl(profile = 'driving-car'): string {
+  if (!ALLOWED_PROFILES.has(profile)) {
+    throw new Error(`Unsupported routing profile: ${profile}`);
+  }
+  return `${ORS_BASE}/v2/directions/${profile}/geojson`;
+}
 
 /** Fetches a driving route from OpenRouteService (GeoJSON endpoint). */
 export async function getRoute(
   apiKey: string,
   origin: GeoCoord,
   destination: GeoCoord,
-  profile = 'driving-car'
+  profile = 'driving-car',
+  fetchFn: typeof fetch = fetch
 ): Promise<RouteData> {
-  const response = await fetch(
-    `${ORS_BASE}/v2/directions/${profile}/geojson`,
+  const response = await fetchFn(
+    buildOrsUrl(profile),
     {
       method: 'POST',
       headers: {

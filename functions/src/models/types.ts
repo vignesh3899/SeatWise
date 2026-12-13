@@ -34,13 +34,18 @@ export interface WeatherPoint {
   description: string;
   icon: string;
   rainMmPerHour: number;
+  /** 'current' observation or a 'forecast' for a future time. */
+  source?: 'current' | 'forecast';
+  /** For forecasts: the forecast slot instant (ISO, UTC). */
+  forecastAt?: string | null;
 }
 
 export interface Attraction {
   name: string;
   location: GeoCoord;
   category: string;
-  rating: number | null;
+  /** 0..5 prominence from OSM tags (NOT a visitor rating). */
+  prominence: number | null;
   side: SeatSide;
   distanceFromRouteMeters: number;
 }
@@ -81,5 +86,6 @@ export const ENGINE = {
   weightScenic: 0.35,
   weightWeather: 0.2,
   tieThreshold: 4.0,
-  httpUserAgent: 'SeatWise/1.0 (https://github.com/seatwise/seatwise)',
+  sideAmbiguityMeters: 30,
+  httpUserAgent: 'SeatWise/1.0 (https://github.com/vignesh3899/SeatWise)',
 } as const;

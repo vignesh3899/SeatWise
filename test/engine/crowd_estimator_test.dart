@@ -33,11 +33,34 @@ void main() {
       expect(e.hasData, isFalse);
     });
 
-    test('a single recent report sets the level and last-updated time', () {
-      final e = crowd.estimate('n1', [r('n1', CrowdLevel.high, 5)], now: now);
+    test('two independent reports set the level and last-updated time', () {
+      final e = crowd.estimate(
+        'n1',
+        [r('n1', CrowdLevel.high, 5), r('n1', CrowdLevel.high, 8)],
+        now: now,
+      );
       expect(e.level, CrowdLevel.high);
-      expect(e.reportCount, 1);
+      expect(e.reportCount, 2);
       expect(e.lastUpdated, now.subtract(const Duration(minutes: 5)));
+    });
+
+    test('a single report is not enough to call a level', () {
+      final e = crowd.estimate('n1', [r('n1', CrowdLevel.high, 5)], now: now);
+      expect(e.level, isNull);
+      expect(e.hasData, isFalse);
+      expect(e.needsMoreReports, isTrue);
+      expect(e.reportCount, 1);
+    });
+
+    test('the minimum can be configured', () {
+      const strict = CrowdEstimator(minReports: 3);
+      final e = strict.estimate(
+        'n1',
+        [r('n1', CrowdLevel.high, 1), r('n1', CrowdLevel.high, 2)],
+        now: now,
+      );
+      expect(e.level, isNull);
+      expect(e.needsMoreReports, isTrue);
     });
 
     test('newer reports outweigh older ones', () {
@@ -92,7 +115,9 @@ void main() {
       );
       expect(all.length, 2);
       expect(all['a']!.reportCount, 2);
-      expect(all['b']!.level, CrowdLevel.high);
+      expect(all['a']!.level, CrowdLevel.low);
+      expect(all['b']!.level, isNull);
+      expect(all['b']!.needsMoreReports, isTrue);
     });
   });
 
@@ -101,7 +126,8 @@ void main() {
 
     test('classifies by tower count and treats a failed lookup as no data', () {
       expect(est.classify(null), CoverageLevel.noData);
-      expect(est.classify(0), CoverageLevel.possiblyWeak);
+      expect(est.classify(0), CoverageLevel.noRecords);
+      expect(est.classify(1), CoverageLevel.possiblyWeak);
       expect(est.classify(2), CoverageLevel.possiblyWeak);
       expect(est.classify(3), CoverageLevel.likelyFair);
       expect(est.classify(9), CoverageLevel.likelyFair);

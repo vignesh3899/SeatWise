@@ -12,6 +12,7 @@ import '../../providers/route_insights_providers.dart';
 import '../../providers/seat_preferences_controller.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/async_body.dart';
+import '../../widgets/bus_layout_picker.dart';
 import '../../widgets/data_kind_chip.dart';
 import '../../widgets/info_banner.dart';
 import '../../widgets/seat_layout_diagram.dart';
@@ -121,19 +122,12 @@ class _SeatGuideScreenState extends ConsumerState<SeatGuideScreen> {
           ),
         _RouteFacts(profile: profile),
         const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final l in BusLayout.all)
-              ChoiceChip(
-                label: Text(l.name),
-                selected: l.id == layout.id,
-                onSelected: (_) => setState(() {
-                  _layoutId = l.id;
-                  _selectedLabel = null;
-                }),
-              ),
-          ],
+        BusLayoutPicker(
+          selectedId: layout.id,
+          onChanged: (id) => setState(() {
+            _layoutId = id;
+            _selectedLabel = null;
+          }),
         ),
         const SizedBox(height: 12),
         _AdviceCard(

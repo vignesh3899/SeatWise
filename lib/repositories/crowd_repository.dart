@@ -9,8 +9,10 @@ import '../engine/crowd_estimator.dart';
 import '../models/bus_stop.dart';
 import '../models/route_context.dart';
 import '../services/connectivity_service.dart';
+import '../utils/background.dart';
 import '../services/overpass_service.dart';
 import '../services/report_parsers.dart';
+import '../services/server_proxy.dart';
 import 'cell_query.dart';
 
 /// Bus stops on the route plus the crowd level at each one. A stop only has a
@@ -38,15 +40,18 @@ class CrowdRepository {
   CrowdRepository({
     required OverpassService overpass,
     required ConnectivityService connectivity,
+    required ServerProxy proxy,
     FirebaseFirestore? firestore,
     CrowdEstimator estimator = const CrowdEstimator(),
   })  : _overpass = overpass,
         _connectivity = connectivity,
+        _proxy = proxy,
         _firestore = firestore ?? FirebaseFirestore.instance,
         _estimator = estimator;
 
   final OverpassService _overpass;
   final ConnectivityService _connectivity;
+  final ServerProxy _proxy;
   final FirebaseFirestore _firestore;
   final CrowdEstimator _estimator;
 
@@ -54,7 +59,7 @@ class CrowdRepository {
     if (!await _connectivity.isOnline) {
       return const ResultFailure(NetworkFailure());
     }
-    final corridor = RouteCorridor.fromPolyline(route.polyline);
+    final corridor = await buildCorridor(route.polyline);
     if (!corridor.isUsable) {
       return const ResultFailure(
         EngineFailure('This route is too short to search.'),
@@ -105,29 +110,25 @@ class CrowdRepository {
     return reports;
   }
 
-  /// One report per user per stop: the document id is `<uid>_<stopId>`, so a
-  /// newer report simply replaces the user's previous one. That also limits
-  /// spam without storing the user id inside the document.
+  /// Submits a crowd report through the `submitCrowdReport` Cloud Function.
+  /// The server stores one report per traveller per stop under an anonymous id
+  /// (so the count of reports is a count of independent people) and keeps no
+  /// user id or position.
   Future<Result<void>> submitReport({
-    required String userId,
     required BusStop stop,
     required CrowdLevel level,
-  }) async {
-    try {
-      await _firestore
-          .collection(AppConstants.stopCrowdReportsCollection)
-          .doc('${userId}_${stop.id}')
-          .set({
-        'stopId': stop.id,
-        'level': level.name,
-        'cellId': RouteMath.cellId(stop.location),
-        'createdAt': FieldValue.serverTimestamp(),
-        'expireAt':
-            Timestamp.fromDate(DateTime.now().add(const Duration(hours: 6))),
-      });
-      return const Success(null);
-    } catch (e) {
-      return ResultFailure(DatabaseFailure('Could not submit your report: $e'));
-    }
+  }) {
+    return guardRemote<void>(
+      () async {
+        clearReportCache();
+        await _proxy.call('submitCrowdReport', {
+          'stopId': stop.id,
+          'level': level.name,
+          'lat': stop.location.lat,
+          'lng': stop.location.lng,
+        });
+      },
+      what: 'submit your report',
+    );
   }
 }

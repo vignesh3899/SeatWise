@@ -60,6 +60,10 @@ class OverpassParsers {
             _ => null,
           },
           address: _address(tags),
+          lastEditedAt: DateTime.tryParse(_clean(raw['timestamp']) ?? ''),
+          lastCheckedOn: DateTime.tryParse(
+            _clean(tags['check_date']) ?? _clean(tags['survey:date']) ?? '',
+          ),
         ),
       );
     }

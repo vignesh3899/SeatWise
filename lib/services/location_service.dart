@@ -61,15 +61,19 @@ class LocationService {
 
   Future<void> openLocationSettings() => Geolocator.openLocationSettings();
 
-  /// Position updates roughly every 5 s / 20 m while moving.
+  /// Position updates while moving; see [batterySaver] for the trade-off.
   Stream<TrackedFix> positionStream({
     required String notificationTitle,
     required String notificationText,
+    bool batterySaver = false,
   }) {
+    // Normal: precise fixes about every 8 s / 30 m. Battery saver: coarser,
+    // network-assisted fixes about every 15 s / 100 m, still plenty for a bus
+    // moving along a known route.
     final settings = AndroidSettings(
-      accuracy: LocationAccuracy.high,
-      distanceFilter: 20,
-      intervalDuration: const Duration(seconds: 5),
+      accuracy: batterySaver ? LocationAccuracy.medium : LocationAccuracy.high,
+      distanceFilter: batterySaver ? 100 : 30,
+      intervalDuration: Duration(seconds: batterySaver ? 15 : 8),
       foregroundNotificationConfig: ForegroundNotificationConfig(
         notificationTitle: notificationTitle,
         notificationText: notificationText,

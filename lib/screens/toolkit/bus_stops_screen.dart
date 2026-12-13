@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants.dart';
 import '../../models/bus_stop.dart';
 import '../../models/data_source.dart';
 import '../../models/route_context.dart';
@@ -71,16 +72,17 @@ class _BusStopsScreenState extends ConsumerState<BusStopsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const DataKindChip(
+                    DataKindChip(
                       kind: DataKind.communityReport,
                       sourceLabel: 'Crowd levels',
+                      updated: report.fetchedAt,
                     ),
                     const SizedBox(height: 8),
                     const InfoBanner(
                       message:
-                          'Crowd levels come only from reports by travellers in the last '
-                          '90 minutes. Stops with no recent report show "No recent '
-                          'reports": SeatWise does not guess. Bus locations are not '
+                          'Crowd levels come only from reports by at least 2 different '
+                          'travellers in the last 90 minutes. Stops with fewer show '
+                          '"No recent reports" or a count: SeatWise does not guess. Bus locations are not '
                           'live; there is no free live occupancy data.',
                     ),
                     if (report.reportsFailure != null) ...[
@@ -181,7 +183,10 @@ class _StopTile extends StatelessWidget {
     final distance = Formatters.distanceKm(stop.distanceAlongRouteMeters);
 
     final String subtitle;
-    if (level == null) {
+    if (estimate.needsMoreReports) {
+      subtitle = '$distance from the start · ${estimate.reportCount} report so '
+          'far, ${AppConstants.crowdMinIndependentReports} needed to show a level';
+    } else if (level == null) {
       subtitle = '$distance from the start · No recent reports';
     } else {
       final n = estimate.reportCount;

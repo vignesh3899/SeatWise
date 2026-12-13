@@ -45,15 +45,22 @@ class AttractionTile extends StatelessWidget {
               style: theme.textTheme.labelMedium?.copyWith(color: color),
             ),
           ),
-          if (attraction.rating != null) ...[
+          if (attraction.prominence != null) ...[
             const SizedBox(height: 4),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.star, size: 14, color: Colors.amber),
+                const Tooltip(
+                  message: 'Prominence score (0-5): how notable this place is '
+                      'on OpenStreetMap. Not a visitor rating.',
+                  child:
+                      Icon(Icons.stars_outlined, size: 14, color: Colors.amber),
+                ),
                 const SizedBox(width: 2),
-                Text(attraction.rating!.toStringAsFixed(1),
-                    style: theme.textTheme.labelSmall),
+                Text(
+                  attraction.prominence!.toStringAsFixed(1),
+                  style: theme.textTheme.labelSmall,
+                ),
               ],
             ),
           ],

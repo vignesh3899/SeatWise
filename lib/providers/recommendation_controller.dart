@@ -14,6 +14,9 @@ class RecommendationController extends AsyncNotifier<RecommendationBundle?> {
   Future<RecommendationBundle?> build() async => null;
 
   Future<void> run() async {
+    // A second tap while a request is running must not start another one:
+    // each run makes several paid / rate-limited API calls.
+    if (state.isLoading) return;
     final planner = ref.read(plannerControllerProvider);
     if (!planner.isReady) {
       state = AsyncError(

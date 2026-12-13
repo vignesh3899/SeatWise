@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
@@ -28,6 +29,29 @@ Future<void> main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+
+    // App Check proves requests come from the genuine SeatWise app (Play
+    // Integrity on Android). The Cloud Functions that hold the API keys and
+    // write community reports reject requests without a valid token. Debug
+    // builds use the debug provider: register the token printed in logcat in
+    // Firebase console > App Check > Apps > Manage debug tokens.
+    try {
+      await FirebaseAppCheck.instance.activate(
+        androidProvider:
+            kDebugMode ? AndroidProvider.debug : AndroidProvider.playIntegrity,
+      );
+    } catch (e, st) {
+      Log.e('App Check could not be activated', error: e, stackTrace: st);
+    }
+
+    final leaked = Env.secretsInBundledEnv;
+    if (leaked.isNotEmpty) {
+      Log.d(
+        'WARNING: ${leaked.join(', ')} found in the bundled .env. Anything in '
+        '.env ships inside the APK. Remove them for release builds and use '
+        '--dart-define-from-file=config/dev_keys.json for local debugging.',
+      );
+    }
 
     // Route uncaught Flutter + platform errors to Crashlytics (release only).
     if (!kDebugMode) {

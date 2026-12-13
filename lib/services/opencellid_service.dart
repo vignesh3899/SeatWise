@@ -5,6 +5,7 @@ import '../core/ttl_cache.dart';
 import '../models/geo_coord.dart';
 import 'api_client.dart';
 import 'opencellid_parser.dart';
+import 'server_proxy.dart';
 
 /// Client for OpenCelliD, a crowd-sourced database of cell-tower locations.
 ///
@@ -13,16 +14,19 @@ import 'opencellid_parser.dart';
 /// mapped. A free API key is required (`OPENCELLID_API_KEY` in `.env`) and the
 /// free tier has daily request limits, so results are cached for 24 hours.
 class OpenCellIdService {
-  OpenCellIdService(this._client)
-      : _cache = TtlCache<String, int>(
+  OpenCellIdService(this._client, {ServerProxy? proxy})
+      : _proxy = proxy,
+        _cache = TtlCache<String, int>(
           ttl: AppConstants.coverageCacheTtl,
           maxEntries: 200,
         );
 
   final ApiClient _client;
+  final ServerProxy? _proxy;
   final TtlCache<String, int> _cache;
 
-  bool get isConfigured => Env.hasOpenCellIdKey;
+  /// True when a key is available locally (debug) or the proxy is in use.
+  bool get isConfigured => Env.towersAvailable;
 
   /// Number of tower records in a box of ±[halfSideDegrees] around [center].
   Future<int> countTowersAround(

@@ -5,6 +5,7 @@ import '../../models/geo_coord.dart';
 import '../../models/journey.dart';
 import '../../models/route_context.dart';
 import '../../models/seat_recommendation.dart';
+import '../../widgets/reliability_card.dart';
 import '../../providers/planner_controller.dart';
 import '../../providers/recommendation_controller.dart';
 import '../../widgets/attraction_tile.dart';
@@ -48,6 +49,7 @@ class RecommendationScreen extends ConsumerWidget {
         polyline: const [],
         journeyId: j.id,
         title: title,
+        calculatedAt: j.createdAt,
         // A saved journey keeps only its end points; the Phase 2 screens fetch
         // the full route again the first time they need it.
         toolkitRoute: RouteContext(
@@ -115,6 +117,7 @@ class _Content extends StatelessWidget {
     required this.polyline,
     required this.journeyId,
     required this.toolkitRoute,
+    this.calculatedAt,
     this.title,
     this.embedAppBar = true,
   });
@@ -125,6 +128,9 @@ class _Content extends StatelessWidget {
   final List<GeoCoord> polyline;
   final String journeyId;
   final RouteContext toolkitRoute;
+
+  /// When a saved journey was calculated; null for a fresh result.
+  final DateTime? calculatedAt;
   final String? title;
   final bool embedAppBar;
 
@@ -222,6 +228,11 @@ class _Content extends StatelessWidget {
           ),
           const SizedBox(height: 20),
         ],
+        ReliabilityCard(
+          recommendation: recommendation,
+          calculatedAt: calculatedAt,
+        ),
+        const SizedBox(height: 12),
         FilledButton.icon(
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(

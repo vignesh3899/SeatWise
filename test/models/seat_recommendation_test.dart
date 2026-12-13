@@ -21,7 +21,7 @@ void main() {
           name: 'Old Fort',
           location: GeoCoord(lat: 12.9, lng: 77.6),
           category: 'castle',
-          rating: 4.2,
+          prominence: 4.2,
           side: SeatSide.left,
           distanceFromRouteMeters: 220,
         ),

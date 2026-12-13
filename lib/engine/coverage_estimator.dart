@@ -20,6 +20,7 @@ class CoverageEstimator {
     if (towerCount == null) return CoverageLevel.noData;
     if (towerCount >= goodAtLeast) return CoverageLevel.likelyGood;
     if (towerCount >= fairAtLeast) return CoverageLevel.likelyFair;
+    if (towerCount == 0) return CoverageLevel.noRecords;
     return CoverageLevel.possiblyWeak;
   }
 
@@ -48,6 +49,21 @@ class CoverageEstimator {
   List<WeakStretch> weakStretches(
     List<CoverageSample> samples,
     double routeLengthMeters,
+  ) =>
+      stretchesOf(samples, routeLengthMeters, CoverageLevel.possiblyWeak);
+
+  /// Stretches where the tower database has no records at all (unmapped).
+  List<WeakStretch> unmappedStretches(
+    List<CoverageSample> samples,
+    double routeLengthMeters,
+  ) =>
+      stretchesOf(samples, routeLengthMeters, CoverageLevel.noRecords);
+
+  /// Merges consecutive samples of [level] into stretches.
+  List<WeakStretch> stretchesOf(
+    List<CoverageSample> samples,
+    double routeLengthMeters,
+    CoverageLevel level,
   ) {
     final stretches = <WeakStretch>[];
     double? runStart;
@@ -66,7 +82,7 @@ class CoverageEstimator {
                   samples[i + 1].distanceAlongRouteMeters) /
               2;
 
-      if (s.level == CoverageLevel.possiblyWeak) {
+      if (s.level == level) {
         runStart ??= start;
         runEnd = end;
       } else if (runStart != null && runEnd != null) {
