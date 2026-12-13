@@ -231,7 +231,19 @@ Firebase Cloud Functions
 
 ---
 
-## 🚀 Getting started
+## 🚀 Getting Started
+
+### 📱 For Users — Download SeatWise
+
+You don't need Flutter or Android Studio to install SeatWise.
+
+1. Visit the [**SeatWise – Latest Releases**](https://github.com/vignesh3899/SeatWise/releases) page.
+2. Download the latest `app-release.apk` file.
+3. Open the downloaded APK on your Android device.
+4. If prompted, allow installation from this source in your device settings.
+5. Install and launch SeatWise.
+
+### 💻 For Developers — Run from Source
 
 These instructions are for developers setting up the project locally.
 
@@ -256,68 +268,6 @@ cd SeatWise
 flutter pub get
 ```
 
-### 3. Configure Firebase
-
-Configure the app with your own Firebase project:
-
-```bash
-dart pub global activate flutterfire_cli
-flutterfire configure
-```
-
-Enable **Email/Password** authentication in the Firebase Console. Configure Firestore and Cloud Functions according to the deployment guides in the repository.
-
-### 4. Configure environment variables
-
-Create your local environment file from the example:
-
-```powershell
-# Windows PowerShell
-Copy-Item .env.example .env
-```
-
-```bash
-# macOS / Linux
-cp .env.example .env
-```
-
-Add the API credentials required by the services you want to use. OpenCelliD is optional and is used for network-coverage estimates.
-
-> **Security warning:** Flutter assets are bundled into the application and can be extracted from an APK. Do not treat API keys stored in a client-side `.env` file as secrets. Use provider restrictions, quotas and server-side proxies where appropriate. Never commit real credentials, service-account files or private signing keys.
-
-### 5. Run the app
-
-```bash
-flutter run
-```
-
-### 6. Build an Android APK
-
-For a local release build:
-
-```bash
-flutter build apk --release
-```
-
-The APK is generated at:
-
-```text
-build/app/outputs/flutter-apk/app-release.apk
-```
-
-For public distribution, configure Android release signing with your own protected upload/release key. Do not publish a debug-signed APK as a production release.
-
-### Firebase deployment
-
-Review the Firebase project configuration and security rules before deploying. When the project is correctly configured, the repository's Firestore rules and indexes can be deployed with:
-
-```bash
-firebase deploy --only firestore:rules,firestore:indexes
-```
-
-Deploy Cloud Functions separately after reviewing their environment configuration, secrets and billing requirements. Do not deploy to a production Firebase project without checking the active project and billing plan.
-
----
 
 ## 🗂️ Repository structure
 
