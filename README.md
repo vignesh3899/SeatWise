@@ -1,7 +1,7 @@
 <!--
-  SeatWise — Flutter bus journey planner and smart seat recommendation app.
-  Keep this README accurate to the current main branch. Update the release
-  timeline and screenshots when shipping a new version.
+SeatWise — Flutter bus journey planner and smart seat recommendation app.
+Keep this README accurate to the current main branch. Update the release
+timeline and screenshots when shipping a new version.
 -->
 
 <p align="center">
@@ -27,14 +27,17 @@
 
 <p align="center">
   <a href="#-overview">Overview</a> ·
+  <a href="#-why-seatwise">Why SeatWise?</a> ·
   <a href="#-features">Features</a> ·
   <a href="#-project-timeline">Timeline</a> ·
   <a href="#-screenshots">Screenshots</a> ·
   <a href="#-how-it-works">How it works</a> ·
   <a href="#-technology-stack">Tech stack</a> ·
+  <a href="#-ai-assisted-development--engineering-approach">AI development</a> ·
   <a href="#-getting-started">Setup</a> ·
   <a href="#-privacy-and-data-transparency">Privacy</a> ·
-  <a href="#-testing">Testing</a>
+  <a href="#-testing">Testing</a> ·
+  <a href="#-credits--acknowledgements">Credits</a>
 </p>
 
 ---
@@ -54,6 +57,31 @@ The recommendation combines:
 SeatWise has grown beyond a seat recommendation tool. Its **Journey Toolkit** brings together route-aware travel utilities such as emergency-stop discovery, night and road information, community crowd reports, mobile-network coverage estimates and live journey progress.
 
 > **Data transparency matters:** SeatWise distinguishes live device data, community-submitted reports, mapped information and calculated estimates. Missing data is not presented as a confirmed fact.
+
+## 🌟 Why SeatWise?
+
+Most travel applications focus on booking tickets, finding routes or tracking vehicles. SeatWise explores another part of public transportation: **helping passengers make more informed decisions about their seat and overall journey.**
+
+Rather than focusing on navigation alone, SeatWise brings together route-aware seat recommendations and a collection of passenger-focused travel tools.
+
+### What makes the project different?
+
+- **Intelligent seat selection:** Recommends a more suitable side of the bus using estimated sunlight exposure, route direction, weather and scenic surroundings.
+- **Journey comfort:** Provides additional guidance for sleeping, motion comfort and personalised seating preferences.
+- **Passenger awareness:** Brings together emergency-facility discovery, night and road information, and community-based crowd reports.
+- **Connectivity awareness:** Estimates mobile-network coverage along the route using available cell-tower data.
+- **Journey tracking:** Helps passengers monitor journey progress and estimated arrival information.
+- **Integrated experience:** Combines multiple travel-related utilities in one Flutter application rather than requiring passengers to switch between separate tools.
+
+### How unique is the concept?
+
+The individual ideas behind SeatWise are not all new. Sun-aware seat recommendations, route planning, crowd information and transport tracking have appeared in other applications and projects. SeatWise's differentiator is its **combination of passenger-oriented features in one route-aware application**, with seat selection and journey comfort at its centre.
+
+This README does not claim that SeatWise is the first or only application with these capabilities. Its goal is to explain the particular product direction and feature combination explored by this project.
+
+**The idea behind SeatWise is simple: a better journey is not just about reaching your destination. It is also about making informed decisions along the way.**
+
+---
 
 ## 🎬 Project showcase
 
@@ -231,6 +259,120 @@ Firebase Cloud Functions
 
 ---
 
+## 🤖 AI-Assisted Development & Engineering Approach
+
+### More than an AI-generated app
+
+SeatWise was developed using a **human-directed, AI-assisted software development workflow**.
+
+Rather than relying on a single prompt to generate an application, the project evolved through product planning, architectural decisions, feature development, visual iteration, debugging, testing and deployment.
+
+The product vision, core concept, feature requirements, application flow and overall architecture were directed by the project creator. AI tools were used as development collaborators to help translate that direction into a working Flutter application.
+
+### 🧠 Human-directed product development
+
+The project began with a practical question:
+
+**How can a bus passenger make better decisions about their seat and overall travel experience?**
+
+That question evolved into the SeatWise concept.
+
+The product direction included:
+
+- Defining the application's purpose and target users.
+- Planning the feature set and development roadmap.
+- Designing the application flow and user experience.
+- Establishing the overall technical architecture.
+- Identifying external APIs and data sources.
+- Prioritising features across successive releases.
+
+AI assisted with implementation, but the product direction and architectural decisions were driven by the creator.
+
+### 🛠️ Technology and AI collaboration
+
+SeatWise uses Flutter and Dart for application development, supported by backend services, external APIs and development tools.
+
+| Technology / Tool | Role |
+|---|---|
+| Flutter | Cross-platform mobile application framework |
+| Dart | Primary application programming language |
+| Riverpod | Application state management and dependency management |
+| Firebase Authentication | User authentication |
+| Cloud Firestore | Application data and community reports |
+| Firebase Cloud Functions | Backend functionality |
+| OpenRouteService | Route and direction data |
+| OpenWeather | Weather information |
+| OpenStreetMap services | Mapping and geographic information |
+| OpenCelliD | Cell-tower data for network coverage estimates |
+| Claude (Anthropic) | AI-assisted source-code development, visual design and UI implementation |
+| ChatGPT (OpenAI) | AI-assisted debugging, troubleshooting, technical guidance and deployment assistance |
+
+### 🔄 Development workflow
+
+The development process involved three main areas of responsibility:
+
+**1. Product direction — Human**
+
+- Defined the original idea and product vision.
+- Planned the features and user journey.
+- Established the design direction and application architecture.
+- Reviewed development decisions and feature requirements.
+
+**2. Implementation — Claude**
+
+- Assisted with Flutter and Dart source-code development.
+- Helped implement application screens and visual elements.
+- Assisted with UI design and design iterations.
+- Helped translate feature requirements into application code.
+
+**3. Debugging and deployment — ChatGPT**
+
+- Assisted in investigating compilation and runtime errors.
+- Helped troubleshoot API integrations and Firebase configuration.
+- Supported testing and resolving implementation issues.
+- Provided technical guidance through Git workflows and deployment preparation.
+
+This workflow was iterative: implementation was followed by testing, debugging, refinement and further development.
+
+### 🏗️ Engineering beyond code generation
+
+An important aspect of SeatWise is that it is not simply a collection of generated screens.
+
+The application brings together several engineering responsibilities:
+
+- **Application architecture:** Organising features, providers, repositories, services and business logic.
+- **State management:** Managing application state and dependencies using Riverpod.
+- **API integration:** Connecting external services with different data formats and availability.
+- **Backend integration:** Working with Firebase Authentication, Firestore and Cloud Functions.
+- **Domain logic:** Implementing route-aware calculations and passenger-focused recommendation engines.
+- **Data handling:** Processing route information, weather data and community-submitted reports.
+- **Testing and debugging:** Iteratively identifying and resolving issues during development.
+- **Release preparation:** Building and preparing the Android application for distribution.
+
+The project follows a modular approach to keep different responsibilities separated and make future development easier.
+
+For reference, see the official [Flutter App Architecture Guide](https://docs.flutter.dev/app-architecture/guide).
+
+### 💡 What makes this development approach interesting?
+
+AI-assisted application development is becoming increasingly accessible. However, generating code is only one part of building a software product.
+
+SeatWise demonstrates a workflow in which AI tools assist with implementation while the human creator remains responsible for product vision, requirements, architecture, decisions and direction.
+
+The project explores how multiple AI tools can contribute to different stages of an application development lifecycle:
+
+**Human vision → Architecture → AI-assisted implementation → Integration → Testing → Debugging → Deployment**
+
+The objective was not simply to generate an application quickly. It was to develop, refine and prepare a multi-feature Flutter application through continuous collaboration between human direction and AI-assisted engineering.
+
+### 📌 An important distinction
+
+SeatWise is an **AI-assisted developed application, not an AI-powered application**.
+
+AI tools were used during the software development process. The application's travel recommendations and features are implemented through programmed logic, external data services and backend integrations rather than relying on an AI model to generate every recommendation at runtime.
+
+---
+
 ## 🚀 Getting Started
 
 ### 📱 For Users — Download SeatWise
@@ -268,33 +410,95 @@ cd SeatWise
 flutter pub get
 ```
 
+### 3. Configure Firebase
+
+Configure the app with your own Firebase project:
+
+```bash
+dart pub global activate flutterfire_cli
+flutterfire configure
+```
+
+Enable **Email/Password** authentication in the Firebase Console. Configure Firestore and Cloud Functions according to the deployment guides in the repository.
+
+### 4. Configure environment variables
+
+Create your local environment file from the example:
+
+```powershell
+# Windows PowerShell
+Copy-Item .env.example .env
+```
+
+```bash
+# macOS / Linux
+cp .env.example .env
+```
+
+Add the API credentials required by the services you want to use. OpenCelliD is optional and is used for network-coverage estimates.
+
+> **Security warning:** Flutter assets are bundled into the application and can be extracted from an APK. Do not treat API keys stored in a client-side `.env` file as secrets. Use provider restrictions, quotas and server-side proxies where appropriate. Never commit real credentials, service-account files or private signing keys.
+
+### 5. Run the app
+
+```bash
+flutter run
+```
+
+### 6. Build an Android APK
+
+For a local release build:
+
+```bash
+flutter build apk --release
+```
+
+The APK is generated at:
+
+```text
+build/app/outputs/flutter-apk/app-release.apk
+```
+
+For public distribution, configure Android release signing with your own protected upload/release key. Do not publish a debug-signed APK as a production release.
+
+### Firebase deployment
+
+Review the Firebase project configuration and security rules before deploying. When the project is correctly configured, the repository's Firestore rules and indexes can be deployed with:
+
+```bash
+firebase deploy --only firestore:rules,firestore:indexes
+```
+
+Deploy Cloud Functions separately after reviewing their environment configuration, secrets and billing requirements. Do not deploy to a production Firebase project without checking the active project and billing plan.
+
+---
 
 ## 🗂️ Repository structure
 
 ```text
 SeatWise/
-├── android/             # Android application configuration
-├── assets/              # App icon and splash assets
-├── config/              # Example configuration files
-├── docs/                # Setup guides, release notes and README images
-├── functions/           # Firebase Cloud Functions
-├── integration_test/    # App-level integration tests
+├── android/              # Android application configuration
+├── assets/               # App icon and splash assets
+├── config/               # Example configuration files
+├── docs/                 # Setup guides, release notes and README images
+├── functions/            # Firebase Cloud Functions
+├── integration_test/     # App-level integration tests
 ├── lib/
-│   ├── config/           # Environment and theme configuration
-│   ├── core/             # Shared utilities, constants and result types
-│   ├── engine/           # Route, sun, seat and journey calculations
-│   ├── models/           # Domain models
-│   ├── providers/        # Riverpod providers and controllers
-│   ├── repositories/     # Data access and domain repositories
-│   ├── screens/          # Application screens
-│   ├── services/         # API, Firebase and device services
-│   └── widgets/          # Reusable UI components
-├── test/                 # Unit and widget tests
-├── .env.example          # Environment variable template
-├── firebase.json        # Firebase CLI configuration
-├── firestore.rules      # Firestore security rules
+│   ├── config/            # Environment and theme configuration
+│   ├── core/              # Shared utilities, constants and result types
+│   ├── engine/            # Route, sun, seat and journey calculations
+│   ├── models/            # Domain models
+│   ├── providers/         # Riverpod providers and controllers
+│   ├── repositories/      # Data access and domain repositories
+│   ├── screens/           # Application screens
+│   ├── services/          # API, Firebase and device services
+│   └── widgets/           # Reusable UI components
+├── test/                  # Unit and widget tests
+├── .env.example           # Environment variable template
+├── firebase.json          # Firebase CLI configuration
+├── firestore.rules        # Firestore security rules
 ├── firestore.indexes.json
-└── pubspec.yaml         # Flutter dependencies and assets
+└── pubspec.yaml           # Flutter dependencies and assets
 ```
 
 ---
@@ -330,11 +534,11 @@ Some integration and API-dependent behaviour requires a configured Firebase proj
 SeatWise aims to make the source and limitations of journey information visible.
 
 - **Live journey location:** GPS progress is processed on the device for journey tracking. Review the current implementation and permissions before relying on this behaviour.
-- **Manual sharing:** progress sharing is user-initiated; it is not intended to be covert or continuous tracking.
-- **Community reports:** reports are traveller-submitted and should be treated as unverified information, not official incident confirmation.
+- **Manual sharing:** Progress sharing is user-initiated; it is not intended to be covert or continuous tracking.
+- **Community reports:** Reports are traveller-submitted and should be treated as unverified information, not official incident confirmation.
 - **Map information:** OpenStreetMap and cell-tower datasets can be incomplete or out of date.
-- **Estimates:** seat comfort, crowd context and network coverage are calculated or inferred from available inputs; they are not guaranteed measurements.
-- **Credentials:** users and self-hosters must protect API keys, Firebase configuration and release-signing material.
+- **Estimates:** Seat comfort, crowd context and network coverage are calculated or inferred from available inputs; they are not guaranteed measurements.
+- **Credentials:** Users and self-hosters must protect API keys, Firebase configuration and release-signing material.
 
 ### Data labels
 
@@ -404,11 +608,19 @@ Download APKs only from releases published by this repository owner. Check the r
 
 SeatWise is distributed under the [MIT License](./LICENSE). See the license file for permissions and conditions.
 
-## 🙌 Acknowledgements
+## 🙌 Credits & Acknowledgements
 
-- Developed by [Vignesh V](https://github.com/vignesh3899).
-- Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
-- Thanks to the maintainers of Flutter, Dart, Firebase and the open data/API services used by the project.
+SeatWise was developed through a combination of personal vision, AI-assisted development and collaborative problem-solving.
+
+| Contribution | Credit |
+|---|---|
+| Idea, concept, design direction, user flow and architecture | **Vignesh (Project Creator)** |
+| Source-code development, visual design and UI implementation | **Claude (Anthropic)** |
+| Debugging, troubleshooting, technical guidance and deployment assistance | **ChatGPT (OpenAI)** |
+
+The concept, product vision, feature planning, application flow and overall architecture were driven by the project creator. AI tools assisted throughout the development process, helping turn that vision into a working application.
+
+**Built with human vision, developed through AI collaboration, and refined through continuous engineering.**
 
 <p align="center">
   <strong>Made with Flutter and a focus on more informed journeys. 💚</strong><br/>
